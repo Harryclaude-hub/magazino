@@ -16,7 +16,7 @@ Zuerst lesen: diese Datei, dann `CLAUDE.md` (Regeln). Frühere Übergaben aus de
 
 - Lagerprogramm läuft: Lager in Bundeslandprojekten, Bestand, Mitnehmen und Unterwegs, Tür-QR, Erinnerungen, Etiketten, Grundriss und 3D (nur Admin zeichnet).
 - Konten nur durch den Admin (Benutzername oder E-Mail, Startpasswort-Zwang), Pausieren, Geräteliste im Profil.
-- Migrationen 0001 bis 0064 eingespielt (0064 Kalender-Abo am 02.12.2026, Probelauf mit Rollback vorher); nächste Nummer: 0065.
+- Migrationen 0001 bis 0065 eingespielt (0064 Kalender-Abo am 02.12.2026, Probelauf mit Rollback vorher); 0065 (Kistli-Reste, 07.12.2026). Nächste Nummer: 0066.
 - Sicherheitsprüfung durch unabhängigen Prüfer erledigt, Funde in 0062 behoben.
 - Für Reviewer vorbereitet: README, `ENTSCHEIDUNGEN.md`, `BEKANNTE-SCHULDEN.md`, `CONTRIBUTING.md`, `SECURITY.md`, Vorlagen.
 

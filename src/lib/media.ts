@@ -1,7 +1,7 @@
 import { supabase, errText } from './supabase'
 import { tg } from './i18n'
 
-type Bucket = 'item-photos' | 'chat-media' | 'avatars'
+type Bucket = 'item-photos'
 
 /* ------------------------------------------------------------ Verkleinern */
 

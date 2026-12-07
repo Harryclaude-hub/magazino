@@ -39,7 +39,7 @@ Karam, Eigentuemer von Magazino. Das Programm hiess bis 14.11.2026 Kistly, am 14
   die Bilderkennung). Keine zweite Abfrage in einer Seite.
 - `prefix`, `seq` und `code` einer Kiste vergibt nur die Datenbank.
 - Angewandte Migrationen werden nie geaendert, ein Fehler bekommt eine
-  neue Nummer. Angewandt sind 0001 bis 0055 (0050 bis 0055 sind der Lagerumbau).
+  neue Nummer. Angewandt sind 0001 bis 0065 (0050 bis 0055 sind der Lagerumbau).
 - Woerterbuecher in `src/lib/i18n/bausteine`: jeder Eintrag hat `de`. Arabisch ist seit
   E105 (19.11.2026) entfernt, es gibt nur Deutsch. Der volle zweisprachige Stand liegt im
   Kistli-Repo und in der Git-Marke `kistly-umzugsprogramm`.

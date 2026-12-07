@@ -1156,3 +1156,9 @@ stammt aus dem Bauplan (Abschnitt 7.1), danach folgen Entscheidungen beim Bauen.
   (`KALENDER_VERBINDUNG_AKTIV = false` in `src/components/KalenderVerbindung.tsx`). Migration 0064 und die Funktion `kalender`
   liegen im Repo, sind aber **nicht eingespielt und nicht deployt**; die Frage, wie die Verbindung laufen soll, ist offen.
   Vor dem Einschalten: 0064 einspielen, `kalender` mit `--no-verify-jwt` deployen, Schalter auf true.
+
+- **E112 Kistli-Reste aus der Datenbank (07.12.2026):** Kistli lebt nur noch im eigenen Repo (`Harryclaude-hub/kistly`, privat) und bekommt
+  bei Bedarf eine eigene Datenbank mit eigenen Sicherheitsregeln. Gemessen: im Magazino-Projekt lagen keine Umzugsdaten mehr
+  (alles vom 18.11., Demo-Lager), die zwei Konten sind Magazino-Admins und bleiben. Entfernt: Spalte `profiles.avatar_path` (0065)
+  und die Edge Function `produkt-lesen`. Offen fuer das Dashboard: die leeren Speicher-Ordner `avatars` und `chat-media`. Das
+  Dashboard-Projekt wurde am 07.12.2026 von Karam auf "Magazine" umbenannt; die Kennung bleibt `vqpirkgvclfsduklnnzv`.

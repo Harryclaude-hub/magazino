@@ -33,8 +33,7 @@ Zuerst die Punkte, bei denen Rückmeldung am meisten hilft.
 | Wörterbuch-Einträge ohne Verwendung (z. B. `start.ts` 2 von 55 benutzt, `umzuege.ts` 9 von 63) und Typ `Lang` mit `ar` | Aufräumlauf mit Prüfskript |
 | `oxlint`-Warnungen `set-state-in-effect` in einigen Dateien (z. B. `Zeichner.tsx`) | bekannt, keine Fehler |
 | Tolerante Suche kennt nur lateinische Buchstaben (Arabisch wurde entfernt) | bei Bedarf `\p{L}` |
-| Datenbank: Spalte `profiles.avatar_path` und leere Speicher-Ordner `chat-media`, `avatars` | im Dashboard löschen |
-| Edge Function `produkt-lesen` bei Supabase noch deployt (im Repo gelöscht) | im Dashboard entfernen |
+| Datenbank: leere Speicher-Ordner `chat-media`, `avatars` (SQL darf Buckets nicht löschen) | im Dashboard unter Storage löschen |
 | Einführungs-Tour (`src/lib/fuehrung.ts`) verweist teils auf entfernte Elemente | prüfen, ob die Tour fehlende Ziele überspringt |
 | In `supabase/probelauf` steht die Kennung des Admin-Kontos (keine Zugangsdaten) | beim nächsten Umbau durch eine Abfrage ersetzen |
 | Zeilenenden: `.gitattributes` erzwingt LF, einzelne Arbeitsdateien unter Windows zeigen CRLF-Warnungen beim Commit | harmlos |
