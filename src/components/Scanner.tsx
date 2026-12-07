@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BrowserQRCodeReader, type IScannerControls } from '@zxing/browser'
+import type { IScannerControls } from '@zxing/browser'
 import { CameraOff, Flashlight, RefreshCw } from 'lucide-react'
 import { useT } from '../lib/i18n'
 import { Button, IconButton } from './ui'
@@ -54,10 +54,6 @@ export function Scanner({
 
   useEffect(() => {
     let cancelled = false
-    const reader = new BrowserQRCodeReader(undefined, {
-      delayBetweenScanAttempts: 180,
-      delayBetweenScanSuccess: 900,
-    })
 
     void (async () => {
       try {
@@ -65,6 +61,14 @@ export function Scanner({
           setError({ key: 'scannen.kamera_kein_zugriff' })
           return
         }
+        /* Die Leseroutine ist gross (ca. 1,5 MB Quelltext) und wird erst
+         * geladen, wenn die Kamera wirklich aufgeht: die Startseite bleibt leicht. */
+        const { BrowserQRCodeReader } = await import('@zxing/browser')
+        if (cancelled) return
+        const reader = new BrowserQRCodeReader(undefined, {
+          delayBetweenScanAttempts: 180,
+          delayBetweenScanSuccess: 900,
+        })
         const controls = await reader.decodeFromConstraints(
           { video: { facingMode: { ideal: 'environment' } } },
           videoRef.current!,
