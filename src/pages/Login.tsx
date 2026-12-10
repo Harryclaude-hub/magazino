@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Button, ErrorBox, Field, Input, Logo, PasswordInput } from '../components/ui'
+import { Button, ErrorBox, Field, Input, PasswordInput } from '../components/ui'
 import { useAuth } from '../lib/auth'
 import { useT } from '../lib/i18n'
 import { getLastProject } from '../lib/lastProject'
 
-/* Die Startseite ist absichtlich leer: Logo und Anmeldung, sonst nichts.
- * Konten gibt es nur vom Admin, darum fehlen Registrieren und Werbetext. */
+/* Die Startseite ist absichtlich leer: nur die Anmeldung, ohne Logo und
+ * Namen (Karam, 10.12.2026, E114). Konten gibt es nur vom Admin, darum fehlen
+ * Registrieren und Werbetext. */
 function zielNachAnmeldung(from: string | null): string {
   if (from) return from
   const last = getLastProject()
@@ -44,10 +45,7 @@ export default function Login() {
   return (
     <main className="anmeldung safe-top flex min-h-screen items-center justify-center bg-paper px-5 pb-16">
       <div className="w-full max-w-sm">
-        <div className="mb-9 flex flex-col items-center gap-4">
-          <Logo size={84} className="drop-shadow-[0_10px_22px_rgba(29,78,216,0.3)]" />
-          <h1 className="t-gross">Magazino</h1>
-        </div>
+        <h1 className="sr-only">{t('konto.anmelden')}</h1>
         <form onSubmit={onSubmit} className="space-y-4 sm:rounded-[24px] sm:bg-surface sm:p-7 sm:shadow-karte">
           <Field label={t('konto.login')}>
             <Input

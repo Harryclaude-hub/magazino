@@ -27,6 +27,7 @@ import { Karton, Plastikkiste, Stapel } from './Designteile'
 /* ------------------------------------------------------------------ Logo */
 
 export function Logo({ size = 32, className = '' }: { size?: number; className?: string }) {
+  const id = useId()
   return (
     <svg
       viewBox="0 0 512 512"
@@ -36,10 +37,25 @@ export function Logo({ size = 32, className = '' }: { size?: number; className?:
       role="img"
       aria-label="Magazino"
     >
-      <rect width="512" height="512" rx="116" fill="#1D4ED8" />
-      <g fill="none" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M132 386 V142 L256 288 L380 142 V386" stroke="#FFFFFF" strokeWidth="46" />
-        <path d="M132 430 H380" stroke="#93C5FD" strokeWidth="26" />
+      <defs>
+        <linearGradient id={`${id}-g`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3f86c0" />
+          <stop offset="1" stopColor="#0a4f80" />
+        </linearGradient>
+        <clipPath id={`${id}-f`}>
+          <rect x="150" y="366" width="212" height="36" rx="9" />
+        </clipPath>
+      </defs>
+      <rect width="512" height="512" rx="116" fill={`url(#${id}-g)`} />
+      {/* Kursives m mit hellblauem Versatz, darunter Rot-Weiss-Rot (E114). */}
+      <g transform="translate(204 17.6) scale(4.8) skewX(-12)" fill="none" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round">
+        <path transform="translate(1.1 0.9)" stroke="#9ccaec" d="M0,60V36A10,10 0 0 1 20,36V60M20,36A10,10 0 0 1 40,36V60" />
+        <path stroke="#ffffff" d="M0,60V36A10,10 0 0 1 20,36V60M20,36A10,10 0 0 1 40,36V60" />
+      </g>
+      <g clipPath={`url(#${id}-f)`}>
+        <rect x="150" y="366" width="212" height="12" fill="#c8102e" />
+        <rect x="150" y="378" width="212" height="12" fill="#ffffff" />
+        <rect x="150" y="390" width="212" height="12" fill="#c8102e" />
       </g>
     </svg>
   )

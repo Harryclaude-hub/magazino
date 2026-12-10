@@ -2,7 +2,7 @@
  * Aufgaben: App-Huelle offline halten, Push-Benachrichtigungen anzeigen.
  * Bewusst ohne Build-Schritt, damit hier nichts still auseinanderlaeuft.
  */
-const VERSION = 'magazino-v1'
+const VERSION = 'magazino-v2'
 const SHELL = `${VERSION}-shell`
 
 /* Die App kann unter einem Unterordner liegen (GitHub Pages liefert unter

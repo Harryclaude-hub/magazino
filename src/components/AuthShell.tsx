@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { Button, Wordmark } from './ui'
+import { Button } from './ui'
 import { ThemeToggle } from './ThemeToggle'
 import { SpracheToggle } from './SpracheToggle'
 import { useT } from '../lib/i18n'
@@ -41,9 +41,7 @@ export function AuthShell({
 
       <main className="flex flex-1 items-start justify-center px-4 pb-20 pt-4 sm:items-center sm:px-6 sm:pt-0">
         <div className="w-full max-w-md">
-          <div className="mb-10 flex justify-center">
-            <Wordmark size={40} />
-          </div>
+          {/* Abgemeldet ohne Logo und Namen (E114). */}
           <h1 className="text-3xl font-black leading-tight tracking-tight sm:text-4xl">{title}</h1>
           {subtitle ? <p className="mt-3 text-lg leading-snug text-muted">{subtitle}</p> : null}
           <div className="mt-8">{children}</div>

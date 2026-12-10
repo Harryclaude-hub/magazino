@@ -81,3 +81,11 @@ bleibt im Git-Marker `kistly-umzugsprogramm` und im Repo `Harryclaude-hub/kistly
 - Suche versteht Absichten (knapp, leer, unterwegs) und verwandte Wörter (`src/lib/suchsinn.ts`), auch je Lager.
 - Profilbild (privater Speicher `avatars`), Sammelbearbeitung am Computer, Filter Unterwegs und Bei mir.
 - Design: feste Kopfzeile und Tab-Leiste ohne Milchglas, Ecken als Superellipse mit konzentrischer Radius-Leiter, Skelett baut sich zusammen.
+
+## E114 Streifen oben in der Kopfzeile, neues Logo, Anmeldung ohne Logo (10.12.2026)
+
+- Karams Wunsch: angemeldet oben in der Kopfzeile ein dünner Streifen, eine blaue Linie mit Zeichen; abgemeldet kein Logo und kein Name, nur die Felder.
+- Zeichen im Streifen: "magazino" in kursiver, zweifarbig blauer Schrift, graues Band mit der Flagge Österreichs (`src/design/KopfStreifen.tsx`, `kopf-streifen.css`, eigene löschbare Dateien). Gezeichnet als Linienzug, damit es auf jedem Gerät gleich aussieht.
+- App-Logo im selben Stil: kursives weißes m mit hellblauem Versatz auf blauem Verlauf, darunter Rot-Weiß-Rot (`Logo` in `ui.tsx`, `public/icons/icon.svg`). Die PNG-Symbole sind mit Chrome aus dieser SVG gerendert; `scripts/make-icons.mjs` zeichnet noch das alte Kistly-Symbol und wird dafür nicht benutzt. Service Worker auf `magazino-v2`, damit die neuen Symbole ankommen.
+- Am Handy beginnt der Streifen mit 10 px freier Fläche in Kopfzeilenfarbe, damit iOS 26 oben nichts verwischt (E113). Die Kopfzeile wird dadurch etwa 23 px höher.
+- Abgemeldet (Anmeldung, Passwort zurücksetzen, 404): ohne Logo und Namen; die Anmeldung hat eine unsichtbare Überschrift für Bildschirmleser.
