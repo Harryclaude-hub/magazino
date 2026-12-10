@@ -191,7 +191,11 @@ export function AppHeader({
           sticky && 'max-lg:fixed max-lg:inset-x-0 max-lg:top-0 lg:sticky lg:top-0',
         )}
       >
-        <div className={cx('mx-auto flex min-h-12 items-center gap-1.5 px-3 py-0.5 sm:gap-2 sm:px-5', breite)}>
+        {/* Am Handy oben ein freier Streifen in Kopfzeilenfarbe (E113): iOS 26
+            prueft die obere Kante der festen Kopfzeile. Ist sie einfarbig,
+            faerbt es die Statusleiste glatt ein; liegen dort Knoepfe und Logo,
+            verwischt es sie nach oben. */}
+        <div className={cx('mx-auto flex min-h-12 items-center gap-1.5 px-3 pb-1 pt-2.5 sm:gap-2 sm:px-5 lg:py-0.5', breite)}>
           {back ? (
             <button
               data-tour="zurueck"
