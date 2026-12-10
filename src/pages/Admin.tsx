@@ -9,6 +9,7 @@ import {
   adminKontoAnlegen,
   adminBlMitglieder,
   adminKontoLoeschen,
+  adminLagerZugaenge,
   adminNutzerAktivitaet,
   adminPasswortSetzen,
   blMitgliedSetzen,
@@ -16,6 +17,7 @@ import {
   blProjektLoeschen,
   blProjektUmbenennen,
   lagerAnlegen,
+  lagerZustaendigSetzen,
   ladeAdminUebersicht,
   listBlProjekte,
   listLagerImBl,
@@ -25,20 +27,147 @@ import {
   type Freigabe,
   type ProjectWithStats,
 } from '../lib/api'
+import { ARTEN, aufgabenAusLagern, type Aufgabe } from '../lib/aufgaben'
 import { useAuth } from '../lib/auth'
 import { useSprache } from '../lib/i18n'
 import { benutzernameGueltig, emailAnzeige, istInternesKonto, loginZuEmail, passwortPruefen } from '../lib/konto'
 import { passwortFehlerSatz } from '../lib/passwort'
-import type { AdminAktivitaetZeile, AdminNutzer, AdminNutzerAktivitaet, AdminUebersicht } from '../lib/types'
+import type { AdminAktivitaetZeile, AdminNutzer, AdminNutzerAktivitaet, AdminUebersicht, Project, ProjectMember } from '../lib/types'
 import { appUrl, useAsync, type AsyncState } from '../lib/util'
 
-/* Verwaltungsportal (0035, E103, 0054): Konten anlegen, Leute und ihr Zugang
- * je Bundeslandprojekt, Projekte mit ihren Lagern, Aktivitaet. Nur Admins; die
- * Datenbank lehnt alle anderen ab, die Ablehnung steht hier als Fehler. */
+/* Verwaltungsportal (0035, E103, 0054, E113): Konten anlegen, Leute und ihr
+ * Zugang (Bundesland, darin je Aufgabe: nichts, nur ansehen, eintragen),
+ * Projekte mit ihren Lagern und der zustaendigen Person, Aktivitaet. Nur
+ * Admins; die Datenbank lehnt alle anderen ab, die Ablehnung steht hier als
+ * Fehler. */
 
 type Tab = 'konto' | 'leute' | 'projekte' | 'aktivitaet'
 type Rolle = 'editor' | 'viewer'
 type Zugang = Rolle | 'keine'
+type LagerMitglied = Pick<ProjectMember, 'project_id' | 'user_id' | 'role'>
+
+/** Alles, was die Zugangs-Ansichten brauchen, einmal fuer die ganze Seite geladen. */
+interface Zugaenge {
+  bl: AsyncState<BlProjekt[]>
+  lager: AsyncState<ProjectWithStats[]>
+  blMit: AsyncState<BlMitglied[]>
+  lagerMit: AsyncState<LagerMitglied[]>
+}
+
+/** Zugang je Bundesland und darin je Aufgabe (E113): Haken beim Bundesland,
+ *  je Lager nichts, nur ansehen oder eintragen. Wer ein Lager bekommt, gehoert
+ *  damit auch zum Bundesland (das setzt die Datenbank). */
+function ZugangsListe({
+  bl,
+  aufgaben,
+  blAn,
+  wert,
+  onBl,
+  onAufgabe,
+  disabled,
+}: {
+  bl: BlProjekt[]
+  aufgaben: Aufgabe[]
+  blAn: (id: string) => boolean
+  wert: (a: Aufgabe) => Zugang
+  onBl: (b: BlProjekt, an: boolean) => void
+  onAufgabe: (a: Aufgabe, z: Zugang) => void
+  disabled?: boolean
+}) {
+  const { t } = useSprache()
+  return (
+    <div className="space-y-3">
+      {bl.map((b) => {
+        const an = blAn(b.id)
+        const liste = aufgaben.filter((a) => a.blId === b.id)
+        return (
+          <Card key={b.id} className="overflow-hidden">
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
+              <input
+                type="checkbox"
+                className="h-6 w-6 shrink-0 accent-[var(--accent)]"
+                checked={an}
+                disabled={disabled}
+                onChange={(e) => onBl(b, e.target.checked)}
+              />
+              <span className="t-name min-w-0 flex-1 break-words">{b.name}</span>
+              <span className="t-sub shrink-0">{t(an ? 'aufgaben.gehoert_dazu' : 'aufgaben.nicht_dabei')}</span>
+            </label>
+            {an ? (
+              liste.length === 0 ? (
+                <p className="t-sub border-t border-line px-4 py-2.5">{t('struktur.lager_leer')}</p>
+              ) : (
+                <ul className="divide-y divide-line border-t border-line">
+                  {liste.map((a) => {
+                    const Icon = ARTEN[a.art].icon
+                    return (
+                      <li key={`${a.art}:${a.id}`} className="flex flex-wrap items-center gap-3 py-2 pe-4 ps-6">
+                        <Icon size={18} className="shrink-0 text-muted" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 break-words">{a.name}</span>
+                        <ZugangWahl
+                          mitKeine
+                          wert={wert(a)}
+                          disabled={disabled}
+                          label={t('adminkonten.rolle_fuer', { projekt: a.name })}
+                          onChange={(z) => onAufgabe(a, z)}
+                        />
+                      </li>
+                    )
+                  })}
+                </ul>
+              )
+            ) : null}
+          </Card>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Wer bekommt die Meldungen eines Lagers (nicht zurueckgebracht, wird knapp). */
+function ZustaendigWahl({
+  l,
+  leute,
+  lagerMit,
+  onGeaendert,
+}: {
+  l: Project
+  leute: AdminNutzerAktivitaet[]
+  lagerMit: LagerMitglied[]
+  onGeaendert: () => void
+}) {
+  const { t } = useSprache()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const [wert, setWert] = useState(l.zustaendig_id ?? '')
+  const kandidaten = leute.filter((n) => lagerMit.some((m) => m.project_id === l.id && m.user_id === n.user_id))
+  async function setzen(id: string) {
+    setBusy(true)
+    try {
+      await lagerZustaendigSetzen(l.id, id || null)
+      setWert(id)
+      toast(t('aufgaben.zustaendig_gesetzt'), 'ok')
+      onGeaendert()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <label className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="t-sub">{t('aufgaben.zustaendig')}</span>
+      <Select value={wert} disabled={busy} onChange={(e) => void setzen(e.target.value)} className="min-h-11 sm:w-64">
+        <option value="">{t('aufgaben.zustaendig_niemand')}</option>
+        {kandidaten.map((n) => (
+          <option key={n.user_id} value={n.user_id}>
+            {n.name?.trim() || emailAnzeige(n.email)}
+          </option>
+        ))}
+      </Select>
+    </label>
+  )
+}
 
 /* ------------------------------------------------------------- Helfer */
 
@@ -346,16 +475,18 @@ function ZugangsDialog({ titel, kopf, z, onClose }: { titel: string; kopf: React
 
 type Anmeldeart = 'benutzername' | 'email'
 
-function NeuesKonto({ bl, onAngelegt }: { bl: AsyncState<BlProjekt[]>; onAngelegt: () => void }) {
+function NeuesKonto({ z: zg, onAngelegt }: { z: Zugaenge; onAngelegt: () => void }) {
   const { t } = useSprache()
   const [art, setArt] = useState<Anmeldeart>('benutzername')
   const [login, setLogin] = useState('')
   const [name, setName] = useState('')
   const [pw, setPw] = useState('')
-  const [wahl, setWahl] = useState<Record<string, Rolle>>({})
+  const [blWahl, setBlWahl] = useState<Record<string, true>>({})
+  const [lagerWahl, setLagerWahl] = useState<Record<string, Rolle>>({})
   const [busy, setBusy] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
   const [erfolg, setErfolg] = useState<Erfolg | null>(null)
+  const aufgaben = useMemo(() => aufgabenAusLagern(zg.lager.data ?? []), [zg.lager.data])
 
   const istBn = art === 'benutzername'
   const kennung = login.trim().toLowerCase()
@@ -370,13 +501,27 @@ function NeuesKonto({ bl, onAngelegt }: { bl: AsyncState<BlProjekt[]>; onAngeleg
     setFehler(null)
   }
 
-  function umschalten(id: string, an: boolean) {
-    setWahl((w) => {
+  function blUmschalten(b: BlProjekt, an: boolean) {
+    setBlWahl((w) => {
       const n = { ...w }
-      if (an) n[id] = 'editor'
-      else delete n[id]
+      if (an) n[b.id] = true
+      else delete n[b.id]
       return n
     })
+    // Bundesland weg: auch seine Lager weg.
+    if (!an) {
+      setLagerWahl((w) => Object.fromEntries(Object.entries(w).filter(([id]) => aufgaben.find((a) => a.id === id)?.blId !== b.id)))
+    }
+  }
+
+  function lagerSetzen(a: Aufgabe, z: Zugang) {
+    setLagerWahl((w) => {
+      const n = { ...w }
+      if (z === 'keine') delete n[a.id]
+      else n[a.id] = z
+      return n
+    })
+    if (z !== 'keine') setBlWahl((w) => ({ ...w, [a.blId]: true }))
   }
 
   async function anlegen() {
@@ -398,7 +543,8 @@ function NeuesKonto({ bl, onAngelegt }: { bl: AsyncState<BlProjekt[]>; onAngeleg
       setLogin('')
       setName('')
       setPw('')
-      setWahl({})
+      setBlWahl({})
+      setLagerWahl({})
     }
     try {
       // Vorher nachsehen, ob es die Adresse schon gibt: nur so ist ein Fehler
@@ -409,7 +555,8 @@ function NeuesKonto({ bl, onAngelegt }: { bl: AsyncState<BlProjekt[]>; onAngeleg
           ...(istBn ? { benutzername: kennung } : { email: kennung }),
           password: pw,
           name: z.name,
-          bundeslaender: Object.entries(wahl).map(([blId, rolle]) => ({ blId, rolle })),
+          bundeslaender: Object.keys(blWahl),
+          lager: Object.entries(lagerWahl).map(([projectId, rolle]) => ({ projectId, rolle })),
         })
       } catch (err) {
         const grund = err instanceof Error ? err.message : String(err)
@@ -505,30 +652,16 @@ function NeuesKonto({ bl, onAngelegt }: { bl: AsyncState<BlProjekt[]>; onAngeleg
 
         <div>
           <p className="mb-2 text-[0.9375rem] font-bold">{t('adminkonten.projekt_wahl')}</p>
-          <Zustand a={bl} leer={(d) => d.length === 0}>
+          <Zustand a={zg.bl} leer={(d) => d.length === 0}>
             {(d) => (
-              <Card className="overflow-hidden">
-                <ul className="divide-y divide-line">
-                  {d.map((p) => {
-                    const an = p.id in wahl
-                    return (
-                      <li key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                        <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3">
-                          <input type="checkbox" className="h-6 w-6 shrink-0 accent-[var(--accent)]" checked={an} onChange={(e) => umschalten(p.id, e.target.checked)} />
-                          <span className="t-name min-w-0 break-words">{p.name}</span>
-                        </label>
-                        {an ? (
-                          <ZugangWahl
-                            wert={wahl[p.id]}
-                            label={t('adminkonten.rolle_fuer', { projekt: p.name })}
-                            onChange={(z) => setWahl((w) => ({ ...w, [p.id]: z === 'viewer' ? 'viewer' : 'editor' }))}
-                          />
-                        ) : null}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </Card>
+              <ZugangsListe
+                bl={d}
+                aufgaben={aufgaben}
+                blAn={(id) => id in blWahl}
+                wert={(a) => lagerWahl[a.id] ?? 'keine'}
+                onBl={blUmschalten}
+                onAufgabe={lagerSetzen}
+              />
             )}
           </Zustand>
           <p className="t-sub mt-2">{t('adminkonten.rolle_erklaerung')}</p>
@@ -660,15 +793,13 @@ type Frage = 'admin_machen' | 'admin_entziehen' | 'sperren' | 'loeschen' | null
 function PersonDialog({
   n,
   u,
-  bl,
-  blMit,
+  z: zg,
   onClose,
   onGeaendert,
 }: {
   n: AdminNutzerAktivitaet
   u: AdminNutzer | undefined
-  bl: AsyncState<BlProjekt[]>
-  blMit: AsyncState<BlMitglied[]>
+  z: Zugaenge
   onClose: () => void
   onGeaendert: () => void
 }) {
@@ -685,9 +816,18 @@ function PersonDialog({
   const freigabe = u?.freigabe
   const alleinige = u ? u.umzuege.filter((x) => x.eigentuemer && x.mitglieder <= 1).length : 0
 
-  function aktuell(blId: string): Zugang {
-    if (lokal[blId]) return lokal[blId]
-    const m = (blMit.data ?? []).find((x) => x.bl_projekt_id === blId && x.user_id === n.user_id)
+  const aufgaben = useMemo(() => aufgabenAusLagern(zg.lager.data ?? []), [zg.lager.data])
+  /* Was gerade gilt: erst die eigene Aenderung in diesem Dialog, sonst die
+   * geladenen Zeilen. Schluessel b:<Bundesland> und a:<Aufgabe>. */
+  function blAn(blId: string): boolean {
+    const l = lokal[`b:${blId}`]
+    if (l) return l !== 'keine'
+    return (zg.blMit.data ?? []).some((x) => x.bl_projekt_id === blId && x.user_id === n.user_id)
+  }
+  function lagerWert(a: Aufgabe): Zugang {
+    const l = lokal[`a:${a.id}`]
+    if (l) return l
+    const m = (zg.lagerMit.data ?? []).find((x) => x.project_id === a.id && x.user_id === n.user_id)
     return !m ? 'keine' : m.role === 'viewer' ? 'viewer' : 'editor'
   }
 
@@ -706,9 +846,26 @@ function PersonDialog({
     }
   }
 
-  async function zugangSetzen(p: BlProjekt, z: Zugang) {
-    const ok = await ausfuehren(() => blMitgliedSetzen(n.user_id, p.id, z), t('adminkonten.zugang_gesetzt', { name, projekt: p.name }))
-    if (ok) setLokal((l) => ({ ...l, [p.id]: z }))
+  async function blSetzen(b: BlProjekt, an: boolean) {
+    const ok = await ausfuehren(
+      () => blMitgliedSetzen(n.user_id, b.id, an ? 'editor' : 'keine'),
+      t('adminkonten.zugang_gesetzt', { name, projekt: b.name }),
+    )
+    if (!ok) return
+    setLokal((l) => {
+      const neu: Record<string, Zugang> = { ...l, [`b:${b.id}`]: an ? 'editor' : 'keine' }
+      // Ohne Bundesland auch keine Aufgabe darin (so macht es die Datenbank).
+      if (!an) for (const a of aufgaben) if (a.blId === b.id) neu[`a:${a.id}`] = 'keine'
+      return neu
+    })
+  }
+
+  async function aufgabeSetzen(a: Aufgabe, z: Zugang) {
+    const ok = await ausfuehren(
+      () => ARTEN[a.art].zugangSetzen(n.user_id, a.id, z),
+      t('adminkonten.zugang_gesetzt', { name, projekt: a.name }),
+    )
+    if (ok) setLokal((l) => ({ ...l, [`a:${a.id}`]: z, ...(z !== 'keine' ? { [`b:${a.blId}`]: 'editor' as Zugang } : {}) }))
   }
 
   return (
@@ -748,29 +905,34 @@ function PersonDialog({
             <SectionTitle>{t('adminkonten.zugang_titel')}</SectionTitle>
             {n.ist_admin ? (
               <p className="t-sub">{t('adminkonten.zugang_admin')}</p>
-            ) : bl.error && !bl.data ? (
-              <ErrorBox error={bl.error} onRetry={bl.reload} />
-            ) : blMit.error && !blMit.data ? (
-              <ErrorBox error={blMit.error} onRetry={blMit.reload} />
-            ) : !bl.data || !blMit.data ? (
-              <Loading label={t('adminkonten.laedt')} />
-            ) : bl.data.length === 0 ? (
-              <p className="t-sub">{t('adminkonten.keine_projekte')}</p>
             ) : (
-              <ul className="space-y-2">
-                {bl.data.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2">
-                    <span className="t-name min-w-0 flex-1 break-words">{p.name}</span>
-                    <ZugangWahl
-                      mitKeine
-                      wert={aktuell(p.id)}
+              <Zustand a={zg.bl} leer={(d) => d.length === 0}>
+                {(d) =>
+                  !zg.blMit.data || !zg.lagerMit.data ? (
+                    zg.blMit.error || zg.lagerMit.error ? (
+                      <ErrorBox
+                        error={zg.blMit.error ?? zg.lagerMit.error ?? ''}
+                        onRetry={() => {
+                          zg.blMit.reload()
+                          zg.lagerMit.reload()
+                        }}
+                      />
+                    ) : (
+                      <Loading label={t('adminkonten.laedt')} />
+                    )
+                  ) : (
+                    <ZugangsListe
+                      bl={d}
+                      aufgaben={aufgaben}
+                      blAn={blAn}
+                      wert={lagerWert}
+                      onBl={(b, an) => void blSetzen(b, an)}
+                      onAufgabe={(a, z) => void aufgabeSetzen(a, z)}
                       disabled={busy}
-                      label={t('adminkonten.rolle_fuer', { projekt: p.name })}
-                      onChange={(z) => void zugangSetzen(p, z)}
                     />
-                  </li>
-                ))}
-              </ul>
+                  )
+                }
+              </Zustand>
             )}
           </section>
 
@@ -859,14 +1021,12 @@ function PersonDialog({
 function LeuteTab({
   leute,
   uebersicht,
-  bl,
-  blMit,
+  z: zg,
   onGeaendert,
 }: {
   leute: AsyncState<AdminNutzerAktivitaet[]>
   uebersicht: AsyncState<AdminUebersicht>
-  bl: AsyncState<BlProjekt[]>
-  blMit: AsyncState<BlMitglied[]>
+  z: Zugaenge
   onGeaendert: () => void
 }) {
   const { t, lang } = useSprache()
@@ -882,6 +1042,17 @@ function LeuteTab({
     return [...treffer].sort((a, b) => rang(a) - rang(b))
   }, [leute.data, q, nutzerMap])
   const gewaehlt = offen ? (leute.data ?? []).find((n) => n.user_id === offen) : undefined
+  /** Was jede Person sieht, als kurze Zeile (Admins: alles). */
+  const sieht = useMemo(() => {
+    const namen = new Map((zg.lager.data ?? []).map((l) => [l.project.id, l.project.name]))
+    const m = new Map<string, string[]>()
+    for (const z of zg.lagerMit.data ?? []) {
+      const name = namen.get(z.project_id)
+      if (!name) continue
+      m.set(z.user_id, [...(m.get(z.user_id) ?? []), z.role === 'viewer' ? `${name} (${t('aufgaben.nur_ansehen')})` : name])
+    }
+    return m
+  }, [zg.lager.data, zg.lagerMit.data, t])
 
   return (
     <section>
@@ -924,6 +1095,13 @@ function LeuteTab({
                               {n.ueberfaellig > 0 ? <span className="font-bold text-danger">{t('adminkonten.ueberfaellig', { n: n.ueberfaellig })}</span> : null}
                               {n.drin_in ? <span className="font-bold text-ok">{t('adminkonten.drin_in', { lager: n.drin_in })}</span> : null}
                             </span>
+                            {n.ist_admin ? null : zg.lagerMit.data ? (
+                              <span className={`t-sub mt-0.5 block ${sieht.has(n.user_id) ? '' : 'font-semibold text-warn'}`}>
+                                {sieht.has(n.user_id)
+                                  ? t('aufgaben.sieht', { was: (sieht.get(n.user_id) ?? []).join(', ') })
+                                  : t('aufgaben.sieht_nichts')}
+                              </span>
+                            ) : null}
                           </span>
                           <span className="shrink-0"><KontoStatus status={n.konto_status} /></span>
                           <ChevronRight size={18} className="spiegeln shrink-0 text-muted" />
@@ -942,8 +1120,7 @@ function LeuteTab({
           key={gewaehlt.user_id}
           n={gewaehlt}
           u={nutzerMap.get(gewaehlt.user_id)}
-          bl={bl}
-          blMit={blMit}
+          z={zg}
           onClose={() => setOffen(null)}
           onGeaendert={onGeaendert}
         />
@@ -1028,6 +1205,9 @@ function ProjektKarte({
   mitglieder,
   kisten,
   stand,
+  leute,
+  lagerMit,
+  onGeaendert,
   onUmbenennen,
   onLoeschen,
   onNeuesLager,
@@ -1038,6 +1218,9 @@ function ProjektKarte({
   mitglieder: Map<string, number>
   kisten: Map<string, number>
   stand: number
+  leute: AdminNutzerAktivitaet[]
+  lagerMit: LagerMitglied[]
+  onGeaendert: () => void
   onUmbenennen: () => void
   onLoeschen: () => void
   onNeuesLager: () => void
@@ -1066,7 +1249,18 @@ function ProjektKarte({
           <Trash2 size={16} />
         </Button>
       </div>
-      {offen ? <ProjektLager p={p} mitglieder={mitglieder} kisten={kisten} stand={stand} onNeuesLager={onNeuesLager} /> : null}
+      {offen ? (
+        <ProjektLager
+          p={p}
+          mitglieder={mitglieder}
+          kisten={kisten}
+          stand={stand}
+          leute={leute}
+          lagerMit={lagerMit}
+          onGeaendert={onGeaendert}
+          onNeuesLager={onNeuesLager}
+        />
+      ) : null}
     </li>
   )
 }
@@ -1076,12 +1270,18 @@ function ProjektLager({
   mitglieder,
   kisten,
   stand,
+  leute,
+  lagerMit,
+  onGeaendert,
   onNeuesLager,
 }: {
   p: BlProjekt
   mitglieder: Map<string, number>
   kisten: Map<string, number>
   stand: number
+  leute: AdminNutzerAktivitaet[]
+  lagerMit: LagerMitglied[]
+  onGeaendert: () => void
   onNeuesLager: () => void
 }) {
   const { t } = useSprache()
@@ -1106,6 +1306,7 @@ function ProjektLager({
                     {l.archived ? <Badge>{t('admin.archiviert')}</Badge> : null}
                   </div>
                   <p className="t-sub mt-0.5">{t('adminkonten.lager_zeile', { mitglieder: mitglieder.get(l.id) ?? 0, kisten: kisten.get(l.id) ?? 0 })}</p>
+                  <ZustaendigWahl l={l} leute={leute} lagerMit={lagerMit} onGeaendert={onGeaendert} />
                 </li>
               ))}
             </ul>
@@ -1120,16 +1321,14 @@ function ProjektLager({
 }
 
 function ProjekteTab({
-  bl,
-  lager,
-  blMit,
+  z: { bl, lager, blMit, lagerMit },
+  leute,
   uebersicht,
   stand,
   onGeaendert,
 }: {
-  bl: AsyncState<BlProjekt[]>
-  lager: AsyncState<ProjectWithStats[]>
-  blMit: AsyncState<BlMitglied[]>
+  z: Zugaenge
+  leute: AsyncState<AdminNutzerAktivitaet[]>
   uebersicht: AsyncState<AdminUebersicht>
   stand: number
   onGeaendert: () => void
@@ -1193,6 +1392,9 @@ function ProjekteTab({
                   mitglieder={mitglieder}
                   kisten={kisten}
                   stand={stand}
+                  leute={leute.data ?? []}
+                  lagerMit={lagerMit.data ?? []}
+                  onGeaendert={onGeaendert}
                   onUmbenennen={() => setUmb(p)}
                   onLoeschen={() => setWeg(p)}
                   onNeuesLager={() => setLagerIn(p)}
@@ -1280,12 +1482,15 @@ export default function Admin() {
   const lager = useAsync(() => listProjects(), [])
   const bl = useAsync(() => listBlProjekte(), [])
   const blMit = useAsync(() => adminBlMitglieder(), [])
+  const lagerMit = useAsync(() => adminLagerZugaenge(), [])
+  const zg: Zugaenge = { bl, lager, blMit, lagerMit }
   const alleNeu = () => {
     leute.reload()
     uebersicht.reload()
     lager.reload()
     bl.reload()
     blMit.reload()
+    lagerMit.reload()
     setStand((x) => x + 1)
   }
   const reiter: { id: Tab; wort: string }[] = [
@@ -1305,9 +1510,9 @@ export default function Admin() {
             </Chip>
           ))}
         </div>
-        {tab === 'konto' ? <NeuesKonto bl={bl} onAngelegt={alleNeu} /> : null}
-        {tab === 'leute' ? <LeuteTab leute={leute} uebersicht={uebersicht} bl={bl} blMit={blMit} onGeaendert={alleNeu} /> : null}
-        {tab === 'projekte' ? <ProjekteTab bl={bl} lager={lager} blMit={blMit} uebersicht={uebersicht} stand={stand} onGeaendert={alleNeu} /> : null}
+        {tab === 'konto' ? <NeuesKonto z={zg} onAngelegt={alleNeu} /> : null}
+        {tab === 'leute' ? <LeuteTab leute={leute} uebersicht={uebersicht} z={zg} onGeaendert={alleNeu} /> : null}
+        {tab === 'projekte' ? <ProjekteTab z={zg} leute={leute} uebersicht={uebersicht} stand={stand} onGeaendert={alleNeu} /> : null}
         {tab === 'aktivitaet' ? <AktivitaetTab leute={leute} /> : null}
       </Page>
     </>

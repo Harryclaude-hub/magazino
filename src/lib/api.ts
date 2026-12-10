@@ -1192,6 +1192,11 @@ export async function kategorieSpeichern(
   if (res.error) throw lagerFehler(res.error)
 }
 
+/** numeric kommt als Text: Mengen als Zahl. */
+function zahlenBestand(b: Bestand): Bestand {
+  return { ...b, menge: Number(b.menge), mindestmenge: Number(b.mindestmenge) }
+}
+
 export async function listBestand(projectId: string): Promise<Bestand[]> {
   // Seitenweise bis zum Ende: PostgREST schneidet sonst still bei 1000 Zeilen ab (Pruefbefund M8).
   const SEITE = 1000
@@ -1209,12 +1214,12 @@ export async function listBestand(projectId: string): Promise<Bestand[]> {
     alle.push(...zeilen)
     if (zeilen.length < SEITE) break
   }
-  return alle.map((b) => ({ ...b, menge: Number(b.menge), mindestmenge: Number(b.mindestmenge) }))
+  return alle.map(zahlenBestand)
 }
 
 export async function bestandAnlegen(
   projectId: string,
-  b: { name: string; einheit: string; menge: number; mindestmenge: number; art: Bestand['art']; kategorie_id: string | null; ort?: string | null },
+  b: { name: string; einheit: string; menge: number; mindestmenge: number; art: Bestand['art']; kategorie_id: string | null; ort?: string | null; preis_cent?: number | null },
 ): Promise<void> {
   const { error } = await supabase.from('bestand').insert({
     project_id: projectId,
@@ -1225,17 +1230,31 @@ export async function bestandAnlegen(
     art: b.art,
     kategorie_id: b.kategorie_id,
     ort: b.ort?.trim() || null,
+    preis_cent: b.preis_cent ?? null,
   })
   if (error) throw lagerFehler(error)
 }
 
-/** Name, Einheit, Mindestmenge, Kategorie, Ort aendern. Die Menge geht nur ueber bestandBuchen. */
-export async function bestandAendern(
-  id: string,
-  patch: Partial<Pick<Bestand, 'name' | 'einheit' | 'mindestmenge' | 'kategorie_id' | 'ort' | 'art'>>,
-): Promise<void> {
+type BestandFelder = Partial<Pick<Bestand, 'name' | 'einheit' | 'mindestmenge' | 'kategorie_id' | 'ort' | 'art' | 'preis_cent'>>
+
+/** Name, Einheit, Mindestmenge, Kategorie, Ort, Preis aendern. Die Menge geht nur ueber bestandBuchen. */
+export async function bestandAendern(id: string, patch: BestandFelder): Promise<void> {
   const { error } = await supabase.from('bestand').update(patch).eq('id', id)
   if (error) throw lagerFehler(error)
+}
+
+/** Sammelaenderung am Computer: dieselben Felder fuer mehrere Dinge eines Lagers. */
+/** Viele Dinge auf einmal aendern (Computer, E113). In Paketen zu 100, damit
+ *  die Adresse nicht zu lang wird; was die Datenbank nicht aendern liess,
+ *  wird gemeldet statt verschluckt. */
+export async function bestandSammelAendern(ids: string[], patch: BestandFelder): Promise<void> {
+  let geaendert = 0
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error, count } = await supabase.from('bestand').update(patch, { count: 'exact' }).in('id', ids.slice(i, i + 100))
+    if (error) throw lagerFehler(error)
+    geaendert += count ?? 0
+  }
+  if (geaendert < ids.length) throw new Error(tg('lager.sammel_teilweise', { n: geaendert, gesamt: ids.length }))
 }
 
 export async function bestandLoeschen(id: string): Promise<void> {
@@ -1249,7 +1268,7 @@ export async function bestandBuchen(
   bestandId: string,
   art: BuchungsArt,
   menge: number,
-  opts?: { notiz?: string; faellig?: Date },
+  opts?: { notiz?: string; faellig?: Date; spende?: boolean },
 ): Promise<Bestand> {
   const { data, error } = await supabase.rpc('bestand_buchen', {
     p_bestand: bestandId,
@@ -1257,6 +1276,7 @@ export async function bestandBuchen(
     p_menge: menge,
     p_notiz: opts?.notiz?.trim() || null,
     p_faellig: opts?.faellig ? opts.faellig.toISOString() : null,
+    p_spende: opts?.spende === true,
   })
   if (error) throw lagerFehler(error)
   return data as Bestand
@@ -1307,7 +1327,10 @@ export async function adminKontoAnlegen(input: {
   benutzername?: string
   password: string
   name: string
-  bundeslaender: { blId: string; rolle: 'editor' | 'viewer' }[]
+  /** Bundeslaender, zu denen die Person gehoert. */
+  bundeslaender: string[]
+  /** Lager mit Zugang (nur ansehen oder eintragen). */
+  lager: { projectId: string; rolle: 'editor' | 'viewer' }[]
 }): Promise<{ userId: string; login: string }> {
   const { data, error } = await supabase.functions.invoke('konto-anlegen', {
     body: { email: input.email, benutzername: input.benutzername, password: input.password, name: input.name },
@@ -1326,8 +1349,12 @@ export async function adminKontoAnlegen(input: {
   if (!userId) throw new Error(tg(`lager.konto_fehler_${kennung ?? 'unbekannt'}`))
   try {
     await adminFreigabeSetzen(userId, 'frei')
-    for (const b of input.bundeslaender) {
-      const r = await supabase.rpc('bl_mitglied_setzen', { p_user: userId, p_bl: b.blId, p_rolle: b.rolle })
+    for (const blId of input.bundeslaender) {
+      const r = await supabase.rpc('bl_mitglied_setzen', { p_user: userId, p_bl: blId, p_rolle: 'editor' })
+      if (r.error) throw r.error
+    }
+    for (const l of input.lager) {
+      const r = await supabase.rpc('lager_zugang_setzen', { p_user: userId, p_project: l.projectId, p_rolle: l.rolle })
       if (r.error) throw r.error
     }
   } catch (e) {
@@ -1357,7 +1384,8 @@ export async function adminPasswortSetzen(userId: string, passwort: string): Pro
 export interface Hinweis {
   project_id: string
   lager: string
-  art: 'ueberfaellig' | 'bald' | 'knapp'
+  /** offen_andere: ueberfaellige Ausleihen anderer, wo ich zustaendig bin (0066). */
+  art: 'ueberfaellig' | 'bald' | 'knapp' | 'offen_andere'
   anzahl: number
 }
 
@@ -1450,7 +1478,7 @@ export async function blProjektLoeschen(blId: string): Promise<void> {
   if (error) throw lagerFehler(error)
 }
 
-/** Admin: Zugang einer Person zu einem Bundeslandprojekt (wirkt auf alle Lager darin). */
+/** Admin: gehoert eine Person zu einem Bundesland ('keine' nimmt auch alle Lager darin weg). */
 export async function blMitgliedSetzen(userId: string, blId: string, rolle: 'editor' | 'viewer' | 'keine'): Promise<void> {
   const { error } = await supabase.rpc('bl_mitglied_setzen', { p_user: userId, p_bl: blId, p_rolle: rolle })
   if (error) throw lagerFehler(error)
@@ -1558,4 +1586,107 @@ export async function kalenderErneuern(): Promise<string> {
 export async function kalenderTrennen(): Promise<void> {
   const { error } = await supabase.rpc('kalender_trennen')
   if (error) throw lagerFehler(error)
+}
+
+/* ---- Zugang je Lager, Zustaendige, Geld (0066) ------------------------- */
+
+export type LagerRolle = 'editor' | 'viewer' | 'keine'
+
+/** Admin: wer hat welches Lager (Admins sind Besitzer aller Lager und sehen alle Zeilen). */
+export async function adminLagerZugaenge(): Promise<Pick<ProjectMember, 'project_id' | 'user_id' | 'role'>[]> {
+  const { data, error } = await supabase.from('project_members').select('project_id, user_id, role')
+  if (error) throw lagerFehler(error)
+  return (data ?? []) as Pick<ProjectMember, 'project_id' | 'user_id' | 'role'>[]
+}
+
+/** Admin: Zugang einer Person zu einem Lager. Damit gehoert sie auch zum Bundesland. */
+export async function lagerZugangSetzen(userId: string, projectId: string, rolle: LagerRolle): Promise<void> {
+  const { error } = await supabase.rpc('lager_zugang_setzen', { p_user: userId, p_project: projectId, p_rolle: rolle })
+  if (error) throw lagerFehler(error)
+}
+
+/** Admin: wer bekommt die Meldungen eines Lagers (null = niemand, dann die Besitzer). */
+export async function lagerZustaendigSetzen(projectId: string, userId: string | null): Promise<void> {
+  const { error } = await supabase.rpc('lager_zustaendig_setzen', { p_project: projectId, p_user: userId })
+  if (error) throw lagerFehler(error)
+}
+
+/** Alle Zeilen einer Abfrage, seitenweise (PostgREST schneidet sonst bei 1000 ab). */
+async function alleSeiten<T>(
+  abfrage: (von: number, bis: number) => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<T[]> {
+  const SEITE = 1000
+  const alle: T[] = []
+  for (let von = 0; ; von += SEITE) {
+    const { data, error } = await abfrage(von, von + SEITE - 1)
+    if (error) throw lagerFehler(error)
+    const zeilen = (data ?? []) as T[]
+    alle.push(...zeilen)
+    if (zeilen.length < SEITE) return alle
+  }
+}
+
+export interface GeldBuchung {
+  id: string
+  bestand_id: string
+  menge: number
+  preis_cent: number | null
+  spende: boolean
+  zeit: string
+}
+
+/** Entnahmen eines Zeitraums mit dem Preis von damals (Verkauf oder Spende). */
+export async function listEntnahmen(projectId: string, von: Date, bis: Date): Promise<GeldBuchung[]> {
+  const zeilen = await alleSeiten<GeldBuchung>((a, b) =>
+    supabase
+      .from('bestand_buchungen')
+      .select('id, bestand_id, menge, preis_cent, spende, zeit')
+      .eq('project_id', projectId)
+      .eq('art', 'entnahme')
+      .gte('zeit', von.toISOString())
+      .lt('zeit', bis.toISOString())
+      .order('zeit', { ascending: false })
+      .order('id')
+      .range(a, b),
+  )
+  return zeilen.map((z) => ({ ...z, menge: Number(z.menge) }))
+}
+
+export interface KassenEintrag {
+  id: string
+  project_id: string
+  user_id: string | null
+  betrag_cent: number
+  notiz: string | null
+  zeit: string
+}
+
+export async function listKasse(projectId: string, von: Date, bis: Date): Promise<KassenEintrag[]> {
+  return alleSeiten<KassenEintrag>((a, b) =>
+    supabase
+      .from('kasse')
+      .select('*')
+      .eq('project_id', projectId)
+      .gte('zeit', von.toISOString())
+      .lt('zeit', bis.toISOString())
+      .order('zeit', { ascending: false })
+      .order('id')
+      .range(a, b),
+  )
+}
+
+/** Eingenommenes Geld eintragen (Cent, groesser 0). */
+export async function kasseEintragen(projectId: string, cent: number, notiz: string): Promise<void> {
+  const { data: auth } = await supabase.auth.getUser()
+  const { error } = await supabase
+    .from('kasse')
+    .insert({ project_id: projectId, betrag_cent: cent, notiz: notiz.trim() || null, user_id: auth.user?.id })
+  if (error) throw lagerFehler(error)
+}
+
+/** Eigener Eintrag am selben Tag, sonst nur Admins (die Datenbank prueft). */
+export async function kasseLoeschen(id: string): Promise<void> {
+  const { error, count } = await supabase.from('kasse').delete({ count: 'exact' }).eq('id', id)
+  if (error) throw lagerFehler(error)
+  if (count === 0) throw new Error(tg('geld.nicht_loeschbar'))
 }

@@ -34,6 +34,7 @@ import { fehler } from './bausteine/fehler'
 import { lager } from './bausteine/lager'
 import { adminKonten } from './bausteine/adminKonten'
 import { struktur } from './bausteine/struktur'
+import { aufgaben } from './bausteine/aufgaben'
 
 export type Eintrag = { de: string; ar?: string }
 export type Woerterbuch = Record<string, Eintrag>
@@ -78,6 +79,7 @@ export const WOERTER: Woerterbuch = zusammenlegen(
   fehler,
   lager,
   adminKonten,
+  aufgaben,
   struktur,
 )
 

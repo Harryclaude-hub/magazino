@@ -1,10 +1,9 @@
 /* =====================================================================
  * Magazino: Apple-Look (Glas, Blaetter, Federn, Gruppen)
  *
- * Reine Optik. Diese Datei darf weg: dann sind Kopfzeile und Tab-Leiste
- * einfarbig statt milchglasartig, Blaetter und Alerts erscheinen ohne
- * Feder, Listen haben keine Haarlinien, und alles funktioniert
- * unveraendert weiter. Eingebunden ohne festen Import ueber
+ * Reine Optik. Diese Datei darf weg: dann haben die Ecken keine
+ * Apple-Kurve, Blaetter und Alerts erscheinen ohne Feder, Listen haben
+ * keine Haarlinien, und alles funktioniert unveraendert weiter. Eingebunden ohne festen Import ueber
  * import.meta.glob in src/main.tsx.
  *
  * Farben, Groessen und Kurven stehen als Variablen in src/index.css
@@ -12,11 +11,10 @@
  * wie sie angewendet werden.
  *
  * Bewegung haengt an data-motion auf dem html-Element:
- *   ruhig   nichts bewegt sich, kein Milchglas (Unschaerfe kostet Akku)
- *   normal  Federn beim Kommen von Blaettern und Schalter, Milchglas
+ *   ruhig   nichts bewegt sich
+ *   normal  Federn beim Kommen von Blaettern und Schalter
  *   voll    wie normal
  * prefers-reduced-motion: Blaetter blenden nur kurz ein, nichts rutscht.
- * prefers-reduced-transparency: Leisten sind einfarbig.
  * prefers-contrast: Trenner werden kraeftiger.
  * ===================================================================== */
 
@@ -25,24 +23,18 @@
   accent-color: var(--accent);
 }
 
-/* ------------------------------------------------------------ Milchglas
- * Kopfzeile (erst beim Scrollen, solange der grosse Titel sichtbar ist,
- * bleibt sie einfarbig und nahtlos) und Tab-Leiste: durchscheinend, der
- * Inhalt schimmert beim Rollen durch, feine Unterkante. */
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  html:not([data-motion='ruhig']) .kopf-leiste[data-gescrollt='ja'],
-  html:not([data-motion='ruhig']) .tab-leiste {
-    background-color: var(--glas-leiste);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  html .kopf-leiste,
-  html .tab-leiste {
-    background-color: var(--paper) !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+/* ------------------------------------------------------- Kopf und Leiste
+ * Kein Milchglas mehr (E113): Kopfzeile und Tab-Leiste sind feste Flaechen
+ * mit Haarlinie (Farben in AppShell.tsx), klar vom Inhalt getrennt.
+ * Unschaerfe kostete zudem Akku. */
+
+/* --------------------------------------------------------- Apple-Ecken
+ * Continuous corners: Superellipse statt Kreisbogen, wie bei iOS. Kapseln
+ * (rounded-full) bleiben echte Halbkreise. Browser ohne corner-shape
+ * zeichnen die gewohnten runden Ecken. */
+@supports (corner-shape: superellipse(1.6)) {
+  :where([class*='rounded']:not([class*='rounded-full']), .lz, .d-blatt, .d-alert, .kopf-popover) {
+    corner-shape: superellipse(1.6);
   }
 }
 

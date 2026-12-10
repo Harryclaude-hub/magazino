@@ -63,10 +63,38 @@ html .knopf:not(:disabled):active {
     }
   }
 
-  /* Skelett-Karten atmen, solange geladen wird. */
+  /* Skelett baut sich zusammen (E113): erst nach 120 ms sichtbar (schnelle
+   * Antworten flackern so nicht), dann kommt Zeile um Zeile von unten, die
+   * Balken wachsen von der Anfangskante, danach laeuft ein Glanz darueber. */
+  html[data-motion='normal'] .skelett-flaeche,
+  html[data-motion='voll'] .skelett-flaeche {
+    animation: skelett-ein 160ms linear 120ms backwards;
+  }
+  html[data-motion='normal'] .skelett-zeile,
+  html[data-motion='voll'] .skelett-zeile {
+    animation: skelett-zeile 380ms var(--feder-pop) backwards;
+    animation-delay: calc(120ms + var(--i, 0) * 70ms);
+  }
   html[data-motion='normal'] .skelett,
   html[data-motion='voll'] .skelett {
-    animation: kistly-skelett 1.6s ease-in-out infinite;
+    transform-origin: 0 50%;
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in srgb, var(--surface) 55%, transparent) 50%,
+      transparent 70%
+    );
+    background-size: 220% 100%;
+    background-repeat: no-repeat;
+    animation:
+      skelett-bau 420ms var(--feder-pop) backwards,
+      skelett-glanz 1.5s ease-in-out infinite;
+    animation-delay:
+      calc(180ms + var(--i, 0) * 70ms + var(--j, 0) * 55ms),
+      calc(700ms + var(--i, 0) * 70ms);
+  }
+  [dir='rtl'] .skelett {
+    transform-origin: 100% 50%;
   }
 
   /* Die Zeichnung im leeren Zustand schwebt nur bei voll. */
@@ -75,13 +103,37 @@ html .knopf:not(:disabled):active {
   }
 }
 
-@keyframes kistly-skelett {
-  0%,
-  100% {
-    opacity: 1;
+@keyframes skelett-ein {
+  from {
+    opacity: 0;
   }
-  50% {
-    opacity: 0.5;
+}
+@keyframes skelett-zeile {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes skelett-bau {
+  from {
+    opacity: 0;
+    transform: scaleX(0.15);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes skelett-glanz {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
   }
 }
 
@@ -103,6 +155,8 @@ html[data-motion='ruhig'] .animate-in {
 @media (prefers-reduced-motion: reduce) {
   html .animate-in,
   html .skelett,
+  html .skelett-zeile,
+  html .skelett-flaeche,
   html .leer-bild {
     animation: none !important;
   }

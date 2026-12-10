@@ -125,12 +125,15 @@ function alleGelesen(): void {
   setzen({ gelesen: keys })
 }
 
-const REIHENFOLGE: Record<Hinweis['art'], number> = { ueberfaellig: 0, bald: 1, knapp: 2 }
+const REIHENFOLGE: Record<Hinweis['art'], number> = { ueberfaellig: 0, offen_andere: 1, bald: 2, knapp: 3 }
 
 function zeile(h: Hinweis, tn: (k: string, n: number) => string): { text: string; ziel: string; icon: ReactNode; ton: string } {
   const base = `/app/p/${h.project_id}`
   if (h.art === 'ueberfaellig') {
     return { text: tn('kopf.hinweis_ueberfaellig', h.anzahl), ziel: `${base}/ausleihen`, icon: <TriangleAlert size={18} />, ton: 'bg-danger/10 text-danger' }
+  }
+  if (h.art === 'offen_andere') {
+    return { text: tn('kopf.hinweis_offen_andere', h.anzahl), ziel: `${base}/ausleihen`, icon: <TriangleAlert size={18} />, ton: 'bg-danger/10 text-danger' }
   }
   if (h.art === 'bald') {
     return { text: tn('kopf.hinweis_bald', h.anzahl), ziel: `${base}/ausleihen`, icon: <Clock size={18} />, ton: 'bg-warn/10 text-warn' }

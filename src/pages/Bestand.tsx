@@ -1,13 +1,15 @@
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Package, Plus, Search, Settings2, X } from 'lucide-react'
+import { Package, Pencil, Plus, Search, Settings2, X } from 'lucide-react'
 import { AppHeader, Page } from '../components/AppShell'
 import { BestandListe } from '../components/BestandListe'
-import { BereicheDialog, NeuDialog } from '../components/BestandDialoge'
+import { BereicheDialog, NeuDialog, SammelDialog } from '../components/BestandDialoge'
 import type { Produkt } from '../components/StartSuche'
 import { Button, Chip, Empty, ErrorBox, Input, Loading } from '../components/ui'
 import { useProject } from './ProjectLayout'
-import { listBestand, listKategorien } from '../lib/api'
+import { listAusleihen, listBestand, listKategorien } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { useIstDesktop } from '../lib/desktop'
 import { normalisieren } from '../lib/fuzzy'
 import { useT } from '../lib/i18n'
 import { zustandVon } from '../lib/lager'
@@ -17,10 +19,14 @@ import type { LagerKategorie } from '../lib/types'
 const OHNE = '__ohne__'
 const KNAPP = '__knapp__'
 const LEER = '__leer__'
+const AUS = '__aus__'
+const BEI_MIR = '__bei_mir__'
 
-type Offen = 'neu' | 'bereiche' | null
+type Offen = 'neu' | 'bereiche' | 'sammel' | null
 
-/* Bestand (E103, E105, E109): was da ist, was knapp ist, was leer ist.
+/* Bestand (E103, E105, E109, E113): was da ist, was knapp ist, was leer ist,
+ * was unterwegs ist und was ich gerade habe. Am Computer koennen Bearbeiter
+ * viele Zeilen anhaken und auf einmal aendern.
  * Eine schlanke Leiste oben (Suche, Chips in einer Zeile), darunter dichte
  * Zeilen am Handy und eine Tabelle am Computer (BestandListe). Aktionen
  * stehen im Blatt hinter jeder Zeile. Jede Buchung laeuft ueber die
@@ -31,10 +37,13 @@ export default function Bestand() {
   const pid = project.id
   const [params] = useSearchParams()
 
+  const { user } = useAuth()
+  const desktop = useIstDesktop()
   const daten = useAsync(async () => {
-    const [bestand, kategorien] = await Promise.all([listBestand(pid), listKategorien(pid)])
-    return { bestand, kategorien }
+    const [bestand, kategorien, ausleihen] = await Promise.all([listBestand(pid), listKategorien(pid), listAusleihen(pid, true)])
+    return { bestand, kategorien, ausleihen }
   }, [pid])
+  const [auswahl, setAuswahl] = useState<ReadonlySet<string>>(new Set())
 
   const [filter, setFilter] = useState<string>('')
   // Aus der Suche kommt man mit ?q=<Name>.
@@ -62,6 +71,16 @@ export default function Bestand() {
   const anzahlKnapp = useMemo(() => produkte.filter((x) => x.z === 'knapp').length, [produkte])
   const anzahlLeer = useMemo(() => produkte.filter((x) => x.z === 'leer').length, [produkte])
   const gibtOhne = useMemo(() => bestand.some((b) => b.kategorie_id === null), [bestand])
+  /** Was unterwegs ist (offene Ausleihen), und was davon ich habe. */
+  const unterwegs = useMemo(() => {
+    const alle = new Set<string>()
+    const meine = new Set<string>()
+    for (const a of daten.data?.ausleihen ?? []) {
+      alle.add(a.bestand_id)
+      if (a.user_id === user?.id) meine.add(a.bestand_id)
+    }
+    return { alle, meine }
+  }, [daten.data, user?.id])
 
   const sichtbar = useMemo(() => {
     const q = normalisieren(such)
@@ -69,13 +88,29 @@ export default function Bestand() {
       .filter(({ p, text, z }) => {
         if (filter === KNAPP && z !== 'knapp') return false
         if (filter === LEER && z !== 'leer') return false
+        if (filter === AUS && !unterwegs.alle.has(p.b.id)) return false
+        if (filter === BEI_MIR && !unterwegs.meine.has(p.b.id)) return false
         if (filter === OHNE && p.b.kategorie_id !== null) return false
-        if (filter && filter !== KNAPP && filter !== LEER && filter !== OHNE && p.b.kategorie_id !== filter) return false
+        if (filter && ![KNAPP, LEER, AUS, BEI_MIR, OHNE].includes(filter) && p.b.kategorie_id !== filter) return false
         if (q && !text.includes(q)) return false
         return true
       })
       .map((x) => x.p)
-  }, [produkte, filter, such])
+  }, [produkte, filter, such, unterwegs])
+
+  const sammeln = canEdit && desktop
+  const umschalten = useCallback(
+    (ids: string[], an: boolean) =>
+      setAuswahl((alt) => {
+        const neu = new Set(alt)
+        for (const id of ids) {
+          if (an) neu.add(id)
+          else neu.delete(id)
+        }
+        return neu
+      }),
+    [],
+  )
 
   const schliessen = () => setOffen(null)
 
@@ -143,6 +178,16 @@ export default function Bestand() {
                 <Chip active={filter === LEER} onClick={() => setFilter(filter === LEER ? '' : LEER)}>
                   {t('lager.z_leer')} ({anzahlLeer})
                 </Chip>
+                {unterwegs.alle.size > 0 ? (
+                  <Chip active={filter === AUS} onClick={() => setFilter(filter === AUS ? '' : AUS)}>
+                    {t('lager.filter_unterwegs')} ({unterwegs.alle.size})
+                  </Chip>
+                ) : null}
+                {unterwegs.meine.size > 0 ? (
+                  <Chip active={filter === BEI_MIR} onClick={() => setFilter(filter === BEI_MIR ? '' : BEI_MIR)}>
+                    {t('lager.filter_bei_mir')} ({unterwegs.meine.size})
+                  </Chip>
+                ) : null}
                 {kategorien.map((k) => (
                   <Chip key={k.id} active={filter === k.id} onClick={() => setFilter(filter === k.id ? '' : k.id)}>
                     {k.name}
@@ -178,16 +223,31 @@ export default function Bestand() {
               <Empty zeichnung="keine" icon={<Search size={30} />} title={t('zustand.nichts_gefunden')} />
             ) : (
               <>
-                <p className="t-sub px-1" aria-live="polite">
-                  {sichtbar.length === bestand.length
-                    ? t('lager.anzahl_dinge', { n: bestand.length })
-                    : t('lager.anzahl_von', { n: sichtbar.length, gesamt: bestand.length })}
-                </p>
+                <div className="flex min-h-9 flex-wrap items-center gap-2 px-1">
+                  <p className="t-sub me-auto" aria-live="polite">
+                    {sichtbar.length === bestand.length
+                      ? t('lager.anzahl_dinge', { n: bestand.length })
+                      : t('lager.anzahl_von', { n: sichtbar.length, gesamt: bestand.length })}
+                  </p>
+                  {sammeln && auswahl.size > 0 ? (
+                    <>
+                      <span className="text-sm font-semibold">{t('lager.sammel_gewaehlt', { n: auswahl.size })}</span>
+                      <Button size="sm" onClick={() => setOffen('sammel')}>
+                        <Pencil size={15} /> {t('lager.sammel_bearbeiten')}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setAuswahl(new Set())}>
+                        {t('lager.sammel_aufheben')}
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
                 <BestandListe
                   zeilen={sichtbar}
                   canEdit={canEdit}
                   kategorien={kategorien}
                   onGeaendert={daten.reload}
+                  auswahl={sammeln ? auswahl : undefined}
+                  onAuswahl={sammeln ? umschalten : undefined}
                 />
               </>
             )}
@@ -196,6 +256,18 @@ export default function Bestand() {
         <div className="h-6" />
       </Page>
 
+      {offen === 'sammel' ? (
+        <SammelDialog
+          ids={[...auswahl]}
+          kategorien={kategorien}
+          onClose={schliessen}
+          onFertig={() => {
+            setOffen(null)
+            setAuswahl(new Set())
+            daten.reload()
+          }}
+        />
+      ) : null}
       {offen === 'neu' ? (
         <NeuDialog
           kategorien={kategorien}

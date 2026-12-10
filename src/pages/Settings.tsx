@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bell, BellOff, LogOut, ShieldCheck } from 'lucide-react'
+import { Bell, BellOff, Camera, LogOut, ShieldCheck, Trash2 } from 'lucide-react'
 import { AppHeader, Page } from '../components/AppShell'
 import { Geraete } from '../components/Geraete'
 import { InstallCard } from '../components/InstallCard'
@@ -20,6 +20,7 @@ import {
 import { STUFEN, STUFE_SYMBOL, useMotion, type Stufe } from '../lib/bewegung'
 import { displayNameOf, useAuth } from '../lib/auth'
 import { getPrefs, istAdmin, setPrefs } from '../lib/api'
+import { profilBildEntfernen, profilBildHochladen, useBildAdresse } from '../lib/media'
 import { useT } from '../lib/i18n'
 import { emailAnzeige, istInternesKonto, passwortPruefen } from '../lib/konto'
 import { passwortFehlerSatz } from '../lib/passwort'
@@ -96,6 +97,43 @@ export default function Settings() {
   // Nach dem Aendern gehen alle drei Augen wieder zu.
   const [verbergen, setVerbergen] = useState(0)
   const [busyName, setBusyName] = useState(false)
+  const [busyBild, setBusyBild] = useState(false)
+  const profilBild = useBildAdresse('avatars', profile?.avatar_path)
+
+  /** Neues Profilbild (E113): erst hochladen, dann am Profil merken, dann das
+   *  alte wegraeumen. Klappt das Merken nicht, geht das neue wieder weg. */
+  async function bildSetzen(file: File | undefined) {
+    if (!file || !user) return
+    setBusyBild(true)
+    const alt = profile?.avatar_path ?? null
+    let neu: string | null = null
+    try {
+      neu = await profilBildHochladen(user.id, file)
+      await updateProfile({ avatar_path: neu })
+      if (alt) void profilBildEntfernen(alt)
+      toast(t('einstellungen.bild_gespeichert'), 'ok')
+    } catch (err) {
+      if (neu) void profilBildEntfernen(neu)
+      toast(err instanceof Error ? err.message : String(err), 'error')
+    } finally {
+      setBusyBild(false)
+    }
+  }
+
+  async function bildWeg() {
+    const alt = profile?.avatar_path
+    if (!alt) return
+    setBusyBild(true)
+    try {
+      await updateProfile({ avatar_path: null })
+      void profilBildEntfernen(alt)
+      toast(t('einstellungen.bild_entfernt'), 'ok')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), 'error')
+    } finally {
+      setBusyBild(false)
+    }
+  }
   const [busyPass, setBusyPass] = useState(false)
   const [push, setPush] = useState<PushState>('default')
   const [prefs, setPrefsState] = useState<NotificationPrefs | null>(null)
@@ -192,8 +230,24 @@ export default function Settings() {
         <Abschnitt>{t('einstellungen.profil')}</Abschnitt>
         <Card className="mb-8 p-4">
           <div className="mb-5 flex items-center gap-3">
-            <Avatar name={displayNameOf(profile, anzeigeName || '?')} size={56} />
-            <div className="min-w-0">
+            <label className="relative shrink-0 cursor-pointer rounded-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+              <Avatar name={displayNameOf(profile, anzeigeName || '?')} src={profilBild} size={64} />
+              <span className="absolute -bottom-0.5 -end-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-surface bg-accent text-accent-ink">
+                <Camera size={13} aria-hidden="true" />
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                aria-label={t('einstellungen.bild_waehlen')}
+                disabled={busyBild}
+                onChange={(e) => {
+                  void bildSetzen(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            <div className="min-w-0 flex-1">
               <p className="t-name-lg truncate">
                 {displayNameOf(profile, t('einstellungen.ohne_namen'))}
               </p>
@@ -202,7 +256,13 @@ export default function Settings() {
               <p className="t-sub truncate" dir="ltr">
                 {intern ? `${t('einstellungen.benutzername')}: ${anzeigeName}` : anzeigeName}
               </p>
+              <p className="t-sub mt-0.5">{busyBild ? t('einstellungen.bild_laedt') : t('einstellungen.bild_hinweis')}</p>
             </div>
+            {profile?.avatar_path ? (
+              <Button size="sm" variant="ghost" aria-label={t('einstellungen.bild_entfernen')} disabled={busyBild} onClick={() => void bildWeg()}>
+                <Trash2 size={16} />
+              </Button>
+            ) : null}
           </div>
 
           <Field

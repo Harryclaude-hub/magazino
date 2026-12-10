@@ -71,3 +71,13 @@ bleibt im Git-Marker `kistly-umzugsprogramm` und im Repo `Harryclaude-hub/kistly
 - Keine zweite Anmeldestufe (MFA) im Programm, kein Alarm bei Fehlversuchen, keine Datensicherung außer der Supabase-eigenen
   (Free-Plan hat keine): offen für die nächste Stufe, siehe [BEKANNTE-SCHULDEN.md](BEKANNTE-SCHULDEN.md).
 - Keine eigene Domain und keine Sicherheits-Kopfzeilen (GitHub Pages kann sie nicht setzen).
+
+## E113 Aufgaben-Startseite, Zugang je Lager, Geld (10.12.2026)
+
+- Startseite zeigt je Bundesland die Aufgaben einer Person (heute nur Lager, neue Arten über `src/lib/aufgaben.ts`, ohne Umbau). Ohne Aufgabe: "Gerade ist keine Arbeit offen".
+- Zugang (0066): `bl_mitglieder` heißt nur noch "gehört zum Bundesland"; Lager gibt der Admin einzeln frei (`lager_zugang_setzen`). Neue Lager bekommen keine Mitglieder mehr automatisch.
+- Je Lager eine zuständige Person (`projects.zustaendig_id`): bekommt Meldungen zu nicht Zurückgebrachtem (Glocke `offen_andere`, Push über `erinnern`: Bereich, dann Lager, dann Eigentümer).
+- Geld: Preis je Ding (`bestand.preis_cent`), Entnahme als Verkauf oder Spende mit dem Preis von damals, Kasse (`kasse`) für das wirklich Eingenommene, Seite `/app/p/:pid/geld` zeigt den Unterschied.
+- Suche versteht Absichten (knapp, leer, unterwegs) und verwandte Wörter (`src/lib/suchsinn.ts`), auch je Lager.
+- Profilbild (privater Speicher `avatars`), Sammelbearbeitung am Computer, Filter Unterwegs und Bei mir.
+- Design: feste Kopfzeile und Tab-Leiste ohne Milchglas, Ecken als Superellipse mit konzentrischer Radius-Leiter, Skelett baut sich zusammen.

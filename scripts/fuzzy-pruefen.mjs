@@ -5,6 +5,7 @@
 // Ausgabe "ok" oder die abweichenden Faelle, Exit 1 bei Fehlern.
 // Node entfernt die Typen der .ts-Datei selbst.
 import { fuzzyFilter, fuzzyIndex, fuzzyAbfrage, locker, normalisieren } from '../src/lib/fuzzy.ts'
+import { sinnvollSuchen, verstehen } from '../src/lib/suchsinn.ts'
 
 let fehler = 0
 function wahr(name, ist) {
@@ -94,6 +95,30 @@ wahr('Name vor Lager', gew[0] === 'Wiener Wuerstel' && gew.length === 2)
 
 // Leere Eingabe: alles, alte Reihenfolge
 wahr('leer gibt alles', fuzzyFilter(waren, '  ', (w) => [w]).length === waren.length)
+
+// Die Suche versteht, worum es geht (suchsinn.ts, E113)
+wahr('knapp allein', verstehen('knapp').zustand === 'knapp' && verstehen('knapp').rest === '')
+wahr('stifte knapp', verstehen('Stifte knapp').rest === 'stifte' && verstehen('Stifte knapp').zustand === 'knapp')
+wahr('fast leer ist knapp', verstehen('was ist fast leer').zustand === 'knapp')
+wahr('aufgebraucht ist leer', verstehen('aufgebraucht').zustand === 'leer')
+wahr('ausgelien mit Tippfehler', verstehen('ausgelien').ausgeliehen === true)
+wahr('Gummibaerli bleibt Suche', verstehen('Gummibärli').zustand === null && verstehen('Gummibärli').rest === 'gummibaerli')
+const lagerWaren = [
+  { n: 'Gummibärli', z: 'knapp' },
+  { n: 'Schokolade', z: 'da' },
+  { n: 'Kuli blau', z: 'knapp' },
+  { n: 'Bleistift', z: 'da' },
+  { n: 'Koran', z: 'leer' },
+]
+const lagerIdx = fuzzyIndex(lagerWaren, (w) => [w.n])
+const sinn = (q) => sinnvollSuchen(lagerIdx, q, (w) => w.z).treffer.map((w) => w.n)
+wahr('Suessigkeiten findet Gummibaerli und Schokolade', sinn('Süßigkeiten').includes('Gummibärli') && sinn('Süßigkeiten').includes('Schokolade'))
+wahr('sussigkeiten ohne Umlaut', sinn('sussigkeiten').includes('Gummibärli'))
+wahr('Stifte findet Kuli und Bleistift', sinn('Stifte').length === 2)
+wahr('Stifte knapp nur Kuli', sinn('stifte knapp').join() === 'Kuli blau')
+wahr('knapp allein: zwei', sinn('knapp').length === 2)
+wahr('leer: Koran', sinn('leer').join() === 'Koran')
+wahr('Gumibarli mit Tippfehler', sinn('gumibarli')[0] === 'Gummibärli')
 
 // Tempo: 5000 Eintraege, 20 Abfragen
 const viele = []

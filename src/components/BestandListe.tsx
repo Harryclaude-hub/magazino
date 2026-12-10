@@ -15,6 +15,7 @@ import { useIstDesktop } from '../lib/desktop'
 import { useFenster } from '../lib/fenster'
 import { useT } from '../lib/i18n'
 import { mengeText, zustandRang, zustandText, zustandVon } from '../lib/lager'
+import { euroText } from '../lib/preis'
 import { cx } from '../lib/util'
 import type { LagerKategorie } from '../lib/types'
 
@@ -117,12 +118,17 @@ const TabellenZeile = memo(function TabellenZeile({
   p,
   lagerZeigen,
   suche,
+  gewaehlt,
+  onWaehlen,
   onTipp,
   onMitnehmen,
 }: {
   p: Produkt
   lagerZeigen: boolean
   suche: boolean
+  /** Nur mit Sammelbearbeitung: Haken am Zeilenanfang. */
+  gewaehlt?: boolean
+  onWaehlen?: (id: string, an: boolean) => void
   onTipp: (p: Produkt) => void
   onMitnehmen: (p: Produkt) => void
 }) {
@@ -142,7 +148,18 @@ const TabellenZeile = memo(function TabellenZeile({
   }
 
   return (
-    <tr tabIndex={0} onClick={() => onTipp(p)} onKeyDown={taste} className="lt-zeile">
+    <tr tabIndex={0} onClick={() => onTipp(p)} onKeyDown={taste} className={cx('lt-zeile', gewaehlt && 'bg-accent/8')}>
+      {onWaehlen ? (
+        <td className="w-10 ps-4" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            aria-label={t('lager.sammel_waehlen', { name: p.b.name })}
+            className="h-5 w-5 accent-[var(--accent)]"
+            checked={gewaehlt ?? false}
+            onChange={(e) => onWaehlen(p.b.id, e.target.checked)}
+          />
+        </td>
+      ) : null}
       <td className="w-14 ps-4">
         <ProduktBild pfad={p.b.bild_pfad} groesse={40} />
       </td>
@@ -154,6 +171,12 @@ const TabellenZeile = memo(function TabellenZeile({
       <td className="text-muted">{p.b.ort ?? ''}</td>
       <td className={cx('text-end font-bold tabular-nums', leer && 'text-muted')} dir="ltr">
         {mengeText(p.b.menge)} <span className="text-[0.8125rem] font-medium text-muted">{p.b.einheit}</span>
+      </td>
+      <td className="text-end tabular-nums text-muted" dir="ltr">
+        {p.b.mindestmenge > 0 ? mengeText(p.b.mindestmenge) : ''}
+      </td>
+      <td className="text-end tabular-nums text-muted" dir="ltr">
+        {p.b.preis_cent != null ? `${euroText(p.b.preis_cent)} €` : ''}
       </td>
       <td>
         <span className="inline-flex items-center gap-2 whitespace-nowrap text-[0.9375rem]">
@@ -322,6 +345,8 @@ export function BestandListe({
   tabelle = true,
   onGeaendert,
   onOeffnen,
+  auswahl,
+  onAuswahl,
 }: {
   zeilen: Produkt[]
   /** Das Lager in der Nebenzeile nennen (mehrere Lager gemischt). */
@@ -338,6 +363,9 @@ export function BestandListe({
   onGeaendert: () => void
   /** Im Blatt "Im Bestand oeffnen". Ohne gibt es die Zeile nicht. */
   onOeffnen?: (p: Produkt) => void
+  /** Sammelbearbeitung am Computer (E113): gewaehlte Ids und Umschalter. */
+  auswahl?: ReadonlySet<string>
+  onAuswahl?: (ids: string[], an: boolean) => void
 }) {
   const t = useT()
   const desktop = useIstDesktop()
@@ -356,6 +384,8 @@ export function BestandListe({
   const sichtbar = useMemo(() => sortiert.slice(0, n), [sortiert, n])
 
   const tippen = useCallback((p: Produkt) => setBlatt(p), [])
+  const waehlen = useCallback((id: string, an: boolean) => onAuswahl?.([id], an), [onAuswahl])
+  const alleGewaehlt = !!auswahl && zeilen.length > 0 && zeilen.every((p) => auswahl.has(p.b.id))
   const mitnehmen = useCallback((p: Produkt) => setOffen({ art: 'mitnehmen', p }), [])
   const klickSort = useCallback(
     (key: SortKey) =>
@@ -375,6 +405,17 @@ export function BestandListe({
           <table className="lt w-full border-collapse text-start text-[0.9375rem]">
             <thead>
               <tr>
+                {onAuswahl ? (
+                  <th scope="col" className="w-10 ps-4 text-start">
+                    <input
+                      type="checkbox"
+                      aria-label={t('lager.sammel_alle')}
+                      className="h-5 w-5 accent-[var(--accent)]"
+                      checked={alleGewaehlt}
+                      onChange={(e) => onAuswahl(zeilen.map((p) => p.b.id), e.target.checked)}
+                    />
+                  </th>
+                ) : null}
                 <th scope="col" className="w-14 text-start">
                   <span className="sr-only">{t('lager.foto')}</span>
                 </th>
@@ -391,6 +432,12 @@ export function BestandListe({
                   {t('lager.ort_kurz')}
                 </th>
                 <SortKopf label={t('lager.menge')} key_="menge" sort={sort} onSort={klickSort} rechts />
+                <th scope="col" className="lt-kopf text-end text-muted">
+                  {t('lager.mindestmenge_kurz')}
+                </th>
+                <th scope="col" className="lt-kopf text-end text-muted">
+                  {t('geld.preis')}
+                </th>
                 <SortKopf label={t('lager.zustand')} key_="zustand" sort={sort} onSort={klickSort} />
                 <th scope="col">
                   <span className="sr-only">{t('lager.aktionen')}</span>
@@ -404,6 +451,8 @@ export function BestandListe({
                   p={p}
                   lagerZeigen={lagerZeigen}
                   suche={suche}
+                  gewaehlt={auswahl?.has(p.b.id)}
+                  onWaehlen={onAuswahl ? waehlen : undefined}
                   onTipp={tippen}
                   onMitnehmen={mitnehmen}
                 />

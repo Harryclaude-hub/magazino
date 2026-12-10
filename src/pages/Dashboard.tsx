@@ -1,32 +1,30 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronRight, Landmark, Package, Plus, ScanLine, Warehouse } from 'lucide-react'
+import { ChevronRight, Coffee, Package, Plus, ScanLine, Settings2, Warehouse } from 'lucide-react'
 import { AppHeader, Page } from '../components/AppShell'
 import { InstallCard } from '../components/InstallCard'
 import { LagerStatus } from '../components/LagerStatus'
 import { StartSuche } from '../components/StartSuche'
-import { Button, Empty, ErrorBox, Field, Input, Loading, Modal, SectionTitle, useToast } from '../components/ui'
+import { Button, Empty, ErrorBox, Field, Input, Modal, SectionTitle, Skelett, useToast } from '../components/ui'
 import { blProjektAnlegen, istAdmin, listBlProjekte, listProjects } from '../lib/api'
+import { ARTEN, aufgabenAusLagern, nachBundesland, type Aufgabe } from '../lib/aufgaben'
 import { useAuth } from '../lib/auth'
 import { useSprache } from '../lib/i18n'
 import { useAsync } from '../lib/util'
 
-const KARTE =
-  'flex min-h-16 items-center gap-3 rounded-karte border border-line bg-surface p-4 shadow-karte transition hover:border-ink/25 active:scale-[0.99]'
 /** Kleiner Schnellzugriff neben der Suche, nur am Computer. */
 const SCHNELL =
   'knopf inline-flex min-h-10 items-center gap-2 rounded-knopf bg-feld px-4 text-[0.9375rem] font-semibold text-ink hover:brightness-[0.96]'
 
-/* Startbildschirm (E105, E109): ganz oben "Im Lager" (eintragen und gehen),
- * darunter die Suche (tolerant bei Tippfehlern, optional mit Bereichsfilter,
- * Treffer zum Mitnehmen), dann die Bundeslandprojekte als Karten. Scannen,
- * Bestand, Unterwegs, Kisten, Grundriss und Verlauf stehen nicht als grosse
- * Knoepfe da, sondern in der unteren Leiste und im Menue; am Computer gibt es
- * Scannen und Bestand als kleine Schnellzugriffe neben der Suche. Ist man nur
- * in einem Bundeslandprojekt, stehen gleich dessen Lager da. */
+/* Startseite (E113): oben "Im Lager" (eintragen und gehen) und die Suche,
+ * darunter die Aufgaben der Person, nach Bundesland. Heute sind Aufgaben
+ * Lager; weitere Arten kommen ueber lib/aufgaben.ts dazu und stehen dann
+ * hier von selbst. Wer nur ein Bundesland hat, sieht keine Bundesland-Wahl,
+ * nur dessen Aufgaben. Wer gar nichts zugeteilt hat, liest "Gerade ist keine
+ * Arbeit offen". */
 export default function Dashboard() {
   const { profile } = useAuth()
-  const { t, tn } = useSprache()
+  const { t } = useSprache()
   const nav = useNavigate()
   const toast = useToast()
   const bl = useAsync(listBlProjekte, [])
@@ -66,10 +64,11 @@ export default function Dashboard() {
   const laden = bl.loading || lager.loading
   const fehler = bl.error ?? lager.error
   const projekte = lager.data ?? []
-  const liste = bl.data ?? []
-  // Nur ein Bundeslandprojekt: gleich seine Lager zeigen.
-  const einziges = liste.length === 1 ? liste[0] : null
-  const lagerDesBl = einziges ? projekte.filter((p) => p.project.bl_projekt_id === einziges.id) : []
+  const aufgaben = aufgabenAusLagern(projekte)
+  /* Admins sehen auch leere Bundeslaender (zum Einrichten), alle anderen nur
+   * die, in denen sie etwas zu tun haben. */
+  const gruppen = nachBundesland(bl.data ?? [], aufgaben).filter((g) => darfAnlegen || g.aufgaben.length > 0)
+  const einzige = gruppen.length === 1
 
   return (
     <div className="min-h-screen bg-paper">
@@ -77,18 +76,15 @@ export default function Dashboard() {
       <AppHeader title={null} />
 
       <Page>
-        {!laden && !fehler && projekte.length > 0 ? (
-          <LagerStatus projekte={projekte.map((p) => p.project)} name={profile?.display_name} />
-        ) : (
-          <h1 className="mb-4 text-2xl font-black tracking-tight">
-            {profile?.display_name ? t('umzuege.hallo_name', { name: profile.display_name }) : t('umzuege.hallo')}
-          </h1>
-        )}
+        <p className="t-sub mb-2 px-1">
+          {profile?.display_name ? t('umzuege.hallo_name', { name: profile.display_name }) : t('umzuege.hallo')}
+        </p>
+        {!laden && !fehler && projekte.length > 0 ? <LagerStatus projekte={projekte.map((p) => p.project)} /> : null}
 
         <StartSuche
           projekte={laden || fehler ? null : projekte.map((p) => p.project)}
           knoepfe={
-            <div className="mb-5 hidden items-center gap-2 lg:flex">
+            <div className="mb-4 hidden items-center gap-2 lg:flex">
               <Link data-tour="start-scannen" to="/app/scan" className={SCHNELL}>
                 <ScanLine size={18} /> {t('nav.scannen')}
               </Link>
@@ -110,7 +106,7 @@ export default function Dashboard() {
           }
         >
           {laden ? (
-            <Loading label={t('zustand.laedt')} />
+            <Skelett anzahl={3} />
           ) : fehler ? (
             <ErrorBox
               error={fehler}
@@ -119,62 +115,41 @@ export default function Dashboard() {
                 lager.reload()
               }}
             />
-          ) : liste.length === 0 ? (
-            <Empty
-              icon={<Landmark size={30} />}
-              title={darfAnlegen ? t('struktur.bl_leer') : t('struktur.kein_zugang')}
-            />
-          ) : einziges ? (
-            <>
-              <SectionTitle
-                action={
-                  darfAnlegen ? (
-                    <Link to={`/app/bl/${einziges.id}`} className="t-sub font-bold underline">
-                      {t('lager.start_verwalten')}
-                    </Link>
-                  ) : null
-                }
-              >
-                {einziges.name}
-              </SectionTitle>
-              {lagerDesBl.length === 0 ? (
-                <Empty icon={<Warehouse size={30} />} title={t(darfAnlegen ? 'struktur.lager_leer' : 'struktur.kein_zugang')} />
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {lagerDesBl.map((p) => (
-                    <Link
-                      key={p.project.id}
-                      data-tour="umzuege-karte"
-                      to={`/app/p/${p.project.id}`}
-                      className={KARTE}
-                    >
-                      <Warehouse size={28} className="shrink-0 text-muted" />
-                      <span className="min-w-0 flex-1">
-                        <span className="t-name-lg block break-words">{p.project.name}</span>
-                        {p.project.note ? (
-                          <span className="t-sub mt-1 block break-words">{p.project.note}</span>
-                        ) : null}
-                      </span>
-                      <ChevronRight size={22} className="spiegeln shrink-0 text-muted" />
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </>
+          ) : aufgaben.length === 0 && !darfAnlegen ? (
+            <Empty icon={<Coffee size={30} />} title={t('aufgaben.keine_arbeit')} hint={t('aufgaben.keine_arbeit_hinweis')} />
+          ) : gruppen.length === 0 ? (
+            <Empty icon={<Warehouse size={30} />} title={t('struktur.bl_leer')} />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {liste.map((b) => {
-                const n = projekte.filter((p) => p.project.bl_projekt_id === b.id).length
-                return (
-                  <Link key={b.id} data-tour="umzuege-karte" to={`/app/bl/${b.id}`} className={KARTE}>
-                    <span className="min-w-0 flex-1">
-                      <span className="t-name-lg block break-words">{b.name}</span>
-                      <span className="t-sub mt-1 block">{tn('struktur.lager_anzahl', n)}</span>
-                    </span>
-                    <ChevronRight size={22} className="spiegeln shrink-0 text-muted" />
-                  </Link>
-                )
-              })}
+            <div className="space-y-6">
+              {gruppen.map((g) => (
+                <section key={g.bl.id} aria-label={g.bl.name}>
+                  <SectionTitle
+                    action={
+                      darfAnlegen ? (
+                        <Link
+                          to={`/app/bl/${g.bl.id}`}
+                          className="t-sub inline-flex min-h-9 items-center gap-1 font-semibold text-accent-text"
+                        >
+                          <Settings2 size={15} /> {t('lager.start_verwalten')}
+                        </Link>
+                      ) : null
+                    }
+                  >
+                    {einzige && !darfAnlegen ? t('aufgaben.deine') : g.bl.name}
+                  </SectionTitle>
+                  {g.aufgaben.length === 0 ? (
+                    <p className="t-sub px-1">{t('struktur.lager_leer')}</p>
+                  ) : (
+                    <ul className="grid gap-2.5 sm:grid-cols-2">
+                      {g.aufgaben.map((a) => (
+                        <li key={`${a.art}:${a.id}`}>
+                          <AufgabeKarte a={a} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
             </div>
           )}
         </StartSuche>
@@ -185,8 +160,8 @@ export default function Dashboard() {
 
         {darfAnlegen ? (
           <div className="mt-5">
-            <Button data-tour="umzuege-neu" size="lg" full className="sm:w-auto" onClick={() => neuOeffnen(true)}>
-              <Plus size={20} /> {t('struktur.bl_neu')}
+            <Button data-tour="umzuege-neu" variant="outline" onClick={() => neuOeffnen(true)}>
+              <Plus size={18} /> {t('struktur.bl_neu')}
             </Button>
           </div>
         ) : null}
@@ -198,19 +173,13 @@ export default function Dashboard() {
       </Page>
 
       <Modal open={bestandWahl} onClose={() => setBestandWahl(false)} title={t('lager.start_welches_lager')}>
-        <div className="space-y-2">
-          {projekte.map((p) => (
-            <Link
-              key={p.project.id}
-              to={`/app/p/${p.project.id}/bestand`}
-              className="flex min-h-14 items-center gap-3 rounded-karte border border-line bg-surface px-4 py-3 transition active:scale-[0.99]"
-            >
-              <Warehouse size={22} className="shrink-0 text-muted" />
-              <span className="t-name min-w-0 flex-1 break-words">{p.project.name}</span>
-              <ChevronRight size={20} className="spiegeln shrink-0 text-muted" />
-            </Link>
+        <ul className="space-y-2">
+          {aufgaben.map((a) => (
+            <li key={a.id}>
+              <AufgabeKarte a={a} ziel={`${a.ziel}/bestand`} />
+            </li>
           ))}
-        </div>
+        </ul>
       </Modal>
 
       <Modal
@@ -242,5 +211,31 @@ export default function Dashboard() {
         </form>
       </Modal>
     </div>
+  )
+}
+
+/** Eine Aufgabe als Karte: Symbol in getoenter Kachel, Name, was man darf. */
+function AufgabeKarte({ a, ziel }: { a: Aufgabe; ziel?: string }) {
+  const { t } = useSprache()
+  const Icon = ARTEN[a.art].icon
+  return (
+    <Link
+      data-tour="umzuege-karte"
+      to={ziel ?? a.ziel}
+      className="aufgabe flex min-h-[4.25rem] items-center gap-3 rounded-karte border border-line bg-surface p-2.5 pe-3 shadow-karte transition hover:border-ink/25 active:scale-[0.99]"
+    >
+      <span className="kachel grid h-12 w-12 shrink-0 place-items-center rounded-kachel bg-tint text-accent-text">
+        <Icon size={22} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="t-name block break-words">{a.name}</span>
+        <span className="t-sub block truncate">
+          {t(ARTEN[a.art].titel)}
+          {a.rolle === 'viewer' ? ` · ${t('aufgaben.nur_ansehen')}` : ''}
+          {a.notiz ? ` · ${a.notiz}` : ''}
+        </span>
+      </span>
+      <ChevronRight size={20} className="spiegeln shrink-0 text-muted" aria-hidden="true" />
+    </Link>
   )
 }

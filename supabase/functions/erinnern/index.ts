@@ -246,13 +246,18 @@ async function schicken(
   return gesendet
 }
 
-/** Die Zustaendigen eines Bereichs, sonst die Besitzer des Lagers. */
+/** Die Zustaendigen eines Bereichs, sonst die des Lagers, sonst die Besitzer. */
 async function zustaendige(admin: Admin, projectId: string, kategorieId: string | null): Promise<string[]> {
   if (kategorieId) {
     const { data } = await admin.from('lager_kategorien').select('zustaendig_id').eq('id', kategorieId).maybeSingle()
     const z = (data as { zustaendig_id: string | null } | null)?.zustaendig_id
     if (z) return [z]
   }
+  // Dann die zustaendige Person des Lagers (0066, im Admin gesetzt). Fehlt die
+  // Spalte noch oder klappt die Abfrage nicht, gelten die Eigentuemer.
+  const { data: lager, error: lagerFehler } = await admin.from('projects').select('zustaendig_id').eq('id', projectId).maybeSingle()
+  const zl = lagerFehler ? null : (lager as { zustaendig_id: string | null } | null)?.zustaendig_id
+  if (zl) return [zl]
   const { data: owner } = await admin.from('project_members').select('user_id').eq('project_id', projectId).eq('role', 'owner')
   return ((owner ?? []) as Array<{ user_id: string }>).map((o) => o.user_id)
 }

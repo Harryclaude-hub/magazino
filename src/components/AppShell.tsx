@@ -11,6 +11,7 @@ import { ProjektMenue } from './ProjektMenue'
 import { HeaderAktionen, type KopfAktion } from './HeaderAktionen'
 import { HinweiseInhalt, useHinweise } from './HinweiseGlocke'
 import { ProfilInhalt } from './ProfilMenue'
+import { useBildAdresse } from '../lib/media'
 
 /* ------------------------------------------------ Knopf Siedlung (E83)
  * Die Siedlung taucht im Programm nicht mehr auf (E104): kein Knopf in der
@@ -70,9 +71,9 @@ export function useSiedlungKnopf(): boolean {
  *
  *  Aussehen wie bei iOS: Am Handy steht der Titel gross (Large Title) unter
  *  der Leiste und scrollt mit; erst wenn er hinter der Leiste verschwindet,
- *  erscheint er klein in der Mitte, und die Leiste wird milchglasartig mit
- *  feiner Unterkante (Glas in design/apple.css). Am Computer steht der Titel
- *  von Anfang an in der Leiste. Das Umschalten liest nur die Scrollhoehe und
+ *  erscheint er klein in der Mitte. Die Leiste selbst ist fest und klar
+ *  begrenzt (eigene Flaeche, Haarlinie unten, kein Milchglas, E113). Am
+ *  Computer steht der Titel von Anfang an in der Leiste. Das Umschalten liest nur die Scrollhoehe und
  *  setzt zwei Merker; Inhalt und Knoepfe bleiben, wie sie sind. Titel, die
  *  keine Zeichenkette sind (das Logo), und Leisten, die nicht kleben
  *  (Zeichner), behalten die schlanke Form.
@@ -102,6 +103,7 @@ export function AppHeader({
   const { profile, user } = useAuth()
   const t = useT()
   const hinweise = useHinweise(user?.id)
+  const profilBild = useBildAdresse('avatars', profile?.avatar_path)
   const [erklaerung, setErklaerung] = useState(false)
   const gross = sticky && typeof title === 'string'
   const kopf = useRef<HTMLElement>(null)
@@ -149,7 +151,7 @@ export function AppHeader({
   if (showProfile) {
     eintraege.push({
       id: 'profil',
-      icon: <Avatar name={displayNameOf(profile, emailAnzeige(user?.email) || '?')} size={36} />,
+      icon: <Avatar name={displayNameOf(profile, emailAnzeige(user?.email) || '?')} src={profilBild} size={36} />,
       label: t('kopf.profil'),
       ohneGrund: true,
       fest: true,
@@ -166,12 +168,11 @@ export function AppHeader({
         data-gescrollt={gescrollt ? 'ja' : 'nein'}
         data-titel={!gross || titelWeg ? 'ja' : 'nein'}
         className={cx(
-          'kopf-leiste group/k no-print safe-top z-30 border-b border-transparent bg-paper transition-[border-color]',
-          'data-[gescrollt=ja]:border-line',
+          'kopf-leiste group/k no-print safe-top z-30 border-b border-line bg-surface',
           sticky && 'sticky top-0',
         )}
       >
-        <div className={cx('mx-auto flex min-h-14 items-center gap-1.5 px-3 py-1.5 sm:gap-2 sm:px-5', breite)}>
+        <div className={cx('mx-auto flex min-h-[3.25rem] items-center gap-1.5 px-3 py-1 sm:gap-2 sm:px-5', breite)}>
           {back ? (
             <button
               data-tour="zurueck"
@@ -224,7 +225,7 @@ export function AppHeader({
       </header>
       {gross ? (
         <div className="no-print lg:hidden">
-          <div ref={grosserTitel} className={cx('mx-auto px-4 pb-1.5 pt-0.5 sm:px-6', breite)}>
+          <div ref={grosserTitel} className={cx('mx-auto px-4 pb-1 pt-3 sm:px-6', breite)}>
             <h1 className="t-gross">{title}</h1>
             {subtitle ? <p className="t-sub mt-1">{subtitle}</p> : null}
           </div>
@@ -296,17 +297,17 @@ export function NavTab({
       aria-label={raised ? label : undefined}
       aria-current={active ? 'page' : undefined}
       className={cx(
-        'nav-tab knopf relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pb-0.5 pt-1 text-[0.65rem] font-medium leading-tight transition-colors',
+        'nav-tab knopf relative flex min-w-0 flex-1 flex-col items-center gap-1 pb-0.5 pt-1.5 text-[0.6875rem] font-medium leading-tight transition-colors',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
         active || raised ? 'text-accent-text' : 'text-muted',
       )}
     >
       <span
         className={cx(
-          'flex h-7 items-center justify-center transition-colors',
+          'flex h-8 items-center justify-center transition-colors [&_svg]:size-[25px]',
           raised
-            ? cx('w-14 rounded-full [&_svg]:size-[22px]', active ? 'bg-accent text-accent-ink' : 'bg-tint')
-            : cx('w-14', active && '[&_svg]:stroke-[2.1]'),
+            ? cx('w-16 rounded-full [&_svg]:size-6', active ? 'bg-accent text-accent-ink' : 'bg-tint')
+            : cx('w-14', active && '[&_svg]:stroke-[2.2]'),
         )}
       >
         {icon}
@@ -348,7 +349,7 @@ export function BottomNav({ children }: { children: ReactNode }) {
       ref={ref}
       // Fest am unteren Rand (E79): sticky klebte nur in seinem eigenen,
       // gleich hohen Behaelter und scrollte darum mit weg.
-      className="tab-leiste no-print safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper"
+      className="tab-leiste no-print safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface"
     >
       <div className="mx-auto flex max-w-xl items-stretch px-2 pt-1">{children}</div>
     </nav>

@@ -379,4 +379,19 @@ export const lager: Woerterbuch = {
   'lager.st_niemand': { de: 'Gerade niemand im Lager' },
   'lager.st_drin_n.eins': { de: '{n} Person im Lager' },
   'lager.st_drin_n.viele': { de: '{n} Personen im Lager' },
+
+  // ------------------------------------------- Filter und viele auf einmal (E113)
+  'lager.filter_unterwegs': { de: 'Unterwegs' },
+  'lager.filter_bei_mir': { de: 'Bei mir' },
+  'lager.sammel_alle': { de: 'Alle sichtbaren wählen' },
+  'lager.sammel_waehlen': { de: '{name} wählen' },
+  'lager.sammel_gewaehlt': { de: '{n} gewählt' },
+  'lager.sammel_bearbeiten': { de: 'Gemeinsam ändern' },
+  'lager.sammel_aufheben': { de: 'Auswahl aufheben' },
+  'lager.sammel_titel': { de: '{n} Dinge ändern' },
+  'lager.sammel_hinweis': { de: 'Nur was du ausfüllst, wird geändert. Leere Felder bleiben, wie sie sind.' },
+  'lager.sammel_gleich': { de: 'nicht ändern' },
+  'lager.sammel_nichts': { de: 'Du hast nichts zum Ändern ausgefüllt.' },
+  'lager.sammel_fertig': { de: '{n} Dinge geändert' },
+  'lager.sammel_teilweise': { de: 'Nur {n} von {gesamt} Dingen wurden geändert. Bitte neu laden und nochmal versuchen.' },
 }

@@ -125,7 +125,7 @@ interface Wort {
   gewicht: number
 }
 
-interface FuzzyIndex<T> {
+export interface FuzzyIndex<T> {
   items: T[]
   woerter: Wort[][]
 }

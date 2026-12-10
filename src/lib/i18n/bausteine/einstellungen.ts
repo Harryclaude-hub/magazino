@@ -186,5 +186,11 @@ export const einstellungen: Woerterbuch = {
   'geraete.alle_abgemeldet': { de: 'Alle anderen Geräte sind abgemeldet.' },
   'geraete.frage_titel': { de: 'Alle anderen Geräte abmelden?' },
   'geraete.frage_text': { de: '{n} andere Geräte werden abgemeldet. Dieses Gerät bleibt angemeldet. Sie müssen sich neu anmelden.' },
+  'einstellungen.bild_waehlen': { de: 'Profilbild wählen' },
+  'einstellungen.bild_hinweis': { de: 'Tippe auf das Bild, um ein Foto zu wählen.' },
+  'einstellungen.bild_laedt': { de: 'Bild wird hochgeladen' },
+  'einstellungen.bild_gespeichert': { de: 'Profilbild gespeichert' },
+  'einstellungen.bild_entfernen': { de: 'Profilbild entfernen' },
+  'einstellungen.bild_entfernt': { de: 'Profilbild entfernt' },
   'geraete.hinweis': { de: 'Erkennst du ein Gerät nicht, melde es ab und ändere dein Passwort. Ein abgemeldetes Gerät kann sich nicht mehr erneuern; sein letzter Zugang endet spätestens nach einer Stunde.' },
 }

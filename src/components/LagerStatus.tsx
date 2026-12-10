@@ -60,11 +60,11 @@ export function LagerStatus({ projekte, name }: { projekte: Project[]; name?: st
   const laedt = drin.loading && !drin.data
 
   return (
-    <Card className="mb-5 p-5" data-tour="start-im-lager">
+    <Card className="mb-4 p-4" data-tour="start-im-lager">
       {name ? <p className="t-sub mb-1">{t('umzuege.hallo_name', { name })}</p> : null}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[1.375rem] font-black leading-tight tracking-tight">
+          <h1 className="text-[1.1875rem] font-bold leading-tight tracking-tight">
             {laedt
               ? t('lager.st_prueft')
               : meiner
@@ -86,7 +86,7 @@ export function LagerStatus({ projekte, name }: { projekte: Project[]; name?: st
         <div
           role="group"
           aria-label={t('lager.start_welches_lager')}
-          className="-mx-5 mt-3 flex flex-nowrap gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="-mx-4 mt-3 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {projekte.map((p) => (
             <Chip key={p.id} active={p.id === pid} onClick={() => waehle(p.id)}>
@@ -108,9 +108,9 @@ export function LagerStatus({ projekte, name }: { projekte: Project[]; name?: st
           loading={busy}
           disabled={laedt}
           onClick={() => void umschalten()}
-          className="mt-4 min-h-16 text-xl"
+          className="mt-3 min-h-[3.25rem] text-[1.0625rem]"
         >
-          {meiner ? <LogOut size={26} /> : <LogIn size={26} />}
+          {meiner ? <LogOut size={22} /> : <LogIn size={22} />}
           {t(meiner ? 'lager.st_ich_gehe' : 'lager.st_ich_bin_da')}
         </Button>
       )}

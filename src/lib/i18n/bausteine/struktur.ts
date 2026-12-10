@@ -72,6 +72,8 @@ export const struktur: Woerterbuch = {
   'kopf.hinweis_bald.viele': { de: '{n} Ausleihen bald fällig' },
   'kopf.hinweis_knapp.eins': { de: '{n} Ding knapp' },
   'kopf.hinweis_knapp.viele': { de: '{n} Dinge knapp' },
+  'kopf.hinweis_offen_andere.eins': { de: '{n} Ding nicht zurückgebracht (du bist zuständig)' },
+  'kopf.hinweis_offen_andere.viele': { de: '{n} Dinge nicht zurückgebracht (du bist zuständig)' },
   'kopf.admin': { de: 'Admin' },
   'kopf.darstellung_zeile': { de: 'Darstellung' },
   'kopf.abmelden_fehler': { de: 'Abmelden hat nicht geklappt. Bitte nochmal versuchen.' },

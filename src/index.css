@@ -33,19 +33,23 @@
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 }
 
-/* Ecken, Schriftgewichte und Schatten (Apple-Look): Karten 18 px, Knoepfe
-   13 px, Felder und Chips 10 bis 14 px. Die Werte stehen in px, damit sie
-   nicht mit der Grundschrift mitwachsen. Gewichte: iOS arbeitet mit
+/* Ecken, Schriftgewichte und Schatten (Apple-Look, E113). Eine Leiter statt
+   loser Werte: Kachel 10, Feld und Knopf 13, Gruppe 18, Karte 20, Blatt 26.
+   Verschachtelte Flaechen sind konzentrisch: innen = aussen minus Abstand
+   (Karte 20 mit 10 px Rand um eine Kachel ergibt 10). Die Kurve selbst ist
+   eine Superellipse wie bei iOS (design/apple.css). Die Werte stehen in px,
+   damit sie nicht mit der Grundschrift mitwachsen. Gewichte: iOS arbeitet mit
    Regular, Medium und Semibold, nie mit Black. Darum liegen bold und
    semibold gleich auf 600 und black und extrabold auf 700; die Hierarchie
    kommt aus Groesse und Farbe (ink, muted), nicht aus Schwere. */
 @theme {
   --radius-lg: 10px;
-  --radius-xl: 14px;
+  --radius-xl: 13px;
   --radius-2xl: 18px;
-  --radius-3xl: 24px;
-  --radius-karte: 18px;
+  --radius-3xl: 26px;
+  --radius-karte: 20px;
   --radius-knopf: 13px;
+  --radius-kachel: 10px;
   --font-weight-semibold: 600;
   --font-weight-bold: 600;
   --font-weight-extrabold: 700;
@@ -77,7 +81,7 @@
   --muted: #636366;
   /* Trenner (iOS: Separator). Durchscheinend, damit er auf Weiss und auf
      Grau gleich fein wirkt. */
-  --line: rgba(60, 60, 67, 0.18);
+  --line: rgba(60, 60, 67, 0.26);
   --accent: #0071e3;
   --accent-ink: #ffffff;
   --accent-text: #005bb8;
@@ -112,8 +116,7 @@
   --griff: color-mix(in srgb, var(--ink) 22%, transparent);
   --schalter-an: var(--accent);
   --schalter-aus: color-mix(in srgb, var(--ink) 22%, transparent);
-  /* Halbdurchsichtige Flaechen fuer Kopfzeile, Tab-Leiste, Blaetter. */
-  --glas-leiste: color-mix(in srgb, var(--paper) 74%, transparent);
+  /* Halbdurchsichtige Flaeche fuer Blaetter. */
   --glas-blatt: color-mix(in srgb, var(--surface) 84%, transparent);
   --seitenleiste: color-mix(in srgb, var(--raised) 55%, var(--paper));
   --schleier: rgba(0, 0, 0, 0.36);
@@ -359,7 +362,7 @@ body {
 }
 /* Large Title: der grosse Seitentitel unter der Kopfzeile (iOS 34). */
 .t-gross {
-  font-size: 2rem;
+  font-size: 1.75rem;
   line-height: 1.1;
   font-weight: 700;
   letter-spacing: -0.034em;

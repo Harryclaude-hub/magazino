@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
   type Ref,
@@ -460,14 +461,11 @@ export function Spinner({ className = '' }: { className?: string }) {
   return <Loader2 size={18} className={cx('animate-spin text-muted', className)} />
 }
 
+/** Laden: das Skelett baut sich zusammen (E113). Kommen die Daten schnell,
+ *  sieht man es gar nicht (die Designschicht blendet es erst nach kurzer
+ *  Zeit ein). */
 export function Loading({ label }: { label?: string }) {
-  const t = useT()
-  return (
-    <div className="flex items-center justify-center gap-2 py-12 text-base text-muted">
-      <Spinner />
-      {label ?? t('zustand.laedt')}
-    </div>
-  )
+  return <Skelett label={label} anzahl={3} />
 }
 
 export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => void }) {
@@ -544,14 +542,15 @@ export function Skelett({
             <div
               key={i}
               aria-hidden="true"
-              className="flex items-center gap-3 border-b border-line px-3 py-4 last:border-b-0"
+              style={{ '--i': i } as CSSProperties}
+              className="skelett-zeile flex items-center gap-3 border-b border-line px-3 py-3.5 last:border-b-0"
             >
-              <span className="skelett h-12 w-2 shrink-0" />
-              <span className="min-w-0 flex-1 space-y-2.5">
-                <span className="skelett h-6 w-28" />
-                <span className="skelett h-4 w-3/5" />
+              <span className="skelett h-11 w-11 shrink-0 rounded-kachel" style={{ '--j': 0 } as CSSProperties} />
+              <span className="min-w-0 flex-1 space-y-2">
+                <span className="skelett h-4" style={{ '--j': 1, width: `${62 - ((i * 13) % 24)}%` } as CSSProperties} />
+                <span className="skelett h-3" style={{ '--j': 2, width: `${38 - ((i * 7) % 12)}%` } as CSSProperties} />
               </span>
-              <span className="skelett h-8 w-24 shrink-0 rounded-full" />
+              <span className="skelett h-7 w-16 shrink-0 rounded-full" style={{ '--j': 3 } as CSSProperties} />
             </div>
           ))}
         </div>

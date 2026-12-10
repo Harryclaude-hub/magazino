@@ -38,6 +38,7 @@ const AlterPlanLink = lazy(() => import('./pages/Grundriss').then((m) => ({ defa
 /* Kiste platzieren am Handy: eigener Teil, erst beim Oeffnen geladen. */
 const PlatzWahl = lazy(() => import('./pages/PlatzWahl'))
 const Admin = lazy(() => import('./pages/Admin'))
+const Geld = lazy(() => import('./pages/Geld'))
 /* Alte Adressen (Chat, Bereiche, Zimmer, Personen, Moebel, Export, Team,
  * Siedlung) gibt es nicht mehr. Alte QR-Codes und Links landen auf der
  * Startseite des Lagers statt im Leeren (E104). */
@@ -154,6 +155,7 @@ export default function App() {
                 <Route path="tuer" element={<Tuer />} />
                 <Route path="bestand" element={<Bestand />} />
                 <Route path="ausleihen" element={<Ausleihen />} />
+                <Route path="geld" element={<Nachladen><Geld /></Nachladen>} />
                 <Route path="bereiche" element={<ZumLager />} />
                 <Route path="zimmer/:tagId" element={<ZumLager />} />
                 {/* Alte Links auf den Raumplan fuehren in den Grundriss. */}

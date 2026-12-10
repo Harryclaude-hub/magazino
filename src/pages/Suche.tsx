@@ -9,7 +9,8 @@ import { trefferOrt } from '../components/plan/lage'
 import { Badge, Button, CodeChip, Empty, ErrorBox, Input, Loading, SectionTitle, Spinner } from '../components/ui'
 import { ProduktListe, produktIndex, useProdukte } from '../components/StartSuche'
 import { inhaltSuchen } from '../lib/api'
-import { fuzzyAbfrage } from '../lib/fuzzy'
+import { zustandVon } from '../lib/lager'
+import { sinnvollSuchen } from '../lib/suchsinn'
 import { useIstDesktop } from '../lib/desktop'
 import { useSprache } from '../lib/i18n'
 import { signedUrls } from '../lib/media'
@@ -156,9 +157,7 @@ export default function Suche() {
   const produktTreffer = useMemo(
     () =>
       suchwort.length >= 2 && bestandDaten
-        ? fuzzyAbfrage(produktIdx, suchwort)
-            .map((x) => x.item)
-            .slice(0, MAX_PRODUKTE)
+        ? sinnvollSuchen(produktIdx, suchwort, (p) => zustandVon(p.b)).treffer.slice(0, MAX_PRODUKTE)
         : [],
     [suchwort, bestandDaten, produktIdx],
   )

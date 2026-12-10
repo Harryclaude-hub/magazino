@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Boxes, Cog, DoorClosed, HandHelping, History, LayoutDashboard, Package } from 'lucide-react'
+import { Boxes, Cog, Coins, DoorClosed, HandHelping, History, LayoutDashboard, Package } from 'lucide-react'
 import { AppHeader, Page } from '../components/AppShell'
 import { IconButton } from '../components/ui'
 import { useProject } from './ProjectLayout'
@@ -172,6 +172,7 @@ export default function LagerHome() {
           <Kachel to={`${base}/kisten`} icon={<Boxes size={26} />} titel={t('nav.kisten')} />
           <Kachel to={`${base}/grundriss`} icon={<LayoutDashboard size={26} />} titel={t('grundriss.titel')} />
           <Kachel to={`${base}/verlauf`} icon={<History size={26} />} titel={t('struktur.verlauf')} />
+          <Kachel to={`${base}/geld`} icon={<Coins size={26} />} titel={t('geld.titel')} />
         </div>
         <div className="h-6" />
       </Page>

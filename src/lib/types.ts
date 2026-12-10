@@ -14,6 +14,8 @@ export interface Profile {
   id: string
   display_name: string | null
   email: string | null
+  /** Profilbild im privaten Speicher avatars, z.B. <id>/1712.jpg (0066). */
+  avatar_path: string | null
   created_at: string
   updated_at: string
 }
@@ -27,6 +29,8 @@ export interface Project {
   move_date: string | null
   owner_id: string
   bl_projekt_id: string
+  /** Bekommt die Meldungen, wenn der Bereich niemanden hat (0066). */
+  zustaendig_id: string | null
   archived: boolean
   created_at: string
   updated_at: string
@@ -915,6 +919,8 @@ export interface Bestand {
   knapp_seit: string | null
   /** Foto im Programm, z.B. produkte/papierbecher.jpg (0056). */
   bild_pfad: string | null
+  /** Verkaufspreis in Cent, leer = kein Preis (0066). */
+  preis_cent: number | null
 }
 
 export interface Ausleihe {

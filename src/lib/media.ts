@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react'
 import { supabase, errText } from './supabase'
 import { tg } from './i18n'
 
-type Bucket = 'item-photos'
+type Bucket = 'item-photos' | 'avatars'
 
 /* ------------------------------------------------------------ Verkleinern */
 
@@ -238,3 +239,32 @@ export async function signedUrls(bucket: Bucket, paths: string[]): Promise<Map<s
 
 /* --------------------------------------------------------- Sprachaufnahme */
 
+
+/* ------------------------------------------------------------ Profilbild */
+
+/** Eigenes Profilbild hochladen (quadratisch verkleinert, JPEG). Gibt den
+ *  neuen Pfad zurueck; das alte Bild loescht der Aufrufer, wenn alles klappte. */
+export async function profilBildHochladen(userId: string, file: File): Promise<string> {
+  const blob = await compressImage(file, 512, 0.85)
+  return uploadTo('avatars', `${userId}/${Date.now()}.jpg`, blob, 'image/jpeg')
+}
+
+/** Altes Bild wegraeumen. Scheitert das, bleibt nur ein ungenutztes Bild liegen. */
+export async function profilBildEntfernen(pfad: string): Promise<void> {
+  const { error } = await supabase.storage.from('avatars').remove([pfad])
+  if (error) console.warn('[media] altes Profilbild bleibt liegen:', error.message)
+}
+
+/** Signierte Adresse eines Bildes, null solange sie laedt oder wenn es keins gibt. */
+export function useBildAdresse(bucket: Bucket, pfad: string | null | undefined): string | null {
+  const [url, setUrl] = useState<{ pfad: string; url: string | null } | null>(null)
+  useEffect(() => {
+    if (!pfad) return
+    let alive = true
+    void signedUrl(bucket, pfad).then((u) => alive && setUrl({ pfad, url: u }))
+    return () => {
+      alive = false
+    }
+  }, [bucket, pfad])
+  return pfad && url?.pfad === pfad ? url.url : null
+}

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Package, Search, X } from 'lucide-react'
+import { ArrowUpRight, ChevronRight, Package, Search, X } from 'lucide-react'
 import { BestandListe } from './BestandListe'
 import { Badge, Button, Chip, CodeChip, Empty, ErrorBox, Input, Loading, SectionTitle, Spinner } from './ui'
 import { inhaltSuchen, listBestand, listKategorien, listProjects } from '../lib/api'
-import { fuzzyAbfrage, fuzzyIndex, normalisieren } from '../lib/fuzzy'
+import { fuzzyIndex, normalisieren } from '../lib/fuzzy'
+import { zustandVon } from '../lib/lager'
+import { sinnvollSuchen, verstehen } from '../lib/suchsinn'
 import { useSprache } from '../lib/i18n'
 import type { Bestand, Project, SuchTreffer } from '../lib/types'
 
@@ -161,6 +163,8 @@ export function StartSuche({
   const [text, setText] = useState('')
   const [wort, setWort] = useState('')
   const [gewaehlt, setGewaehlt] = useState<string[]>([])
+  /** Nur in diesem Lager suchen (null: in allen). */
+  const [lagerId, setLagerId] = useState<string | null>(null)
   const feld = useRef<HTMLInputElement>(null)
 
   // Das Wort folgt dem Feld mit kurzer Verzoegerung.
@@ -175,14 +179,17 @@ export function StartSuche({
   const sucht = wort.length >= 2
   const gefiltert = gewaehlt.length > 0
   const aktiv = sucht || gefiltert
+  const absicht = useMemo(() => verstehen(sucht ? wort : ''), [sucht, wort])
+  /** Fuer die Kisten zaehlt nur der Begriff, nicht "knapp" oder "leer". */
+  const kistenWort = absicht.rest.length >= 2 ? absicht.rest : ''
 
   const produkte = useMemo(() => {
     if (!daten || !aktiv) return { liste: [] as Produkt[], mehr: false }
-    const alle = fuzzyAbfrage(index, sucht ? wort : '')
-      .map((x) => x.item)
-      .filter((p) => !gefiltert || (p.bereichKey !== null && gewaehlt.includes(p.bereichKey)))
+    const alle = sinnvollSuchen(index, sucht ? wort : '', (p) => zustandVon(p.b))
+      .treffer.filter((p) => !gefiltert || (p.bereichKey !== null && gewaehlt.includes(p.bereichKey)))
+      .filter((p) => !lagerId || p.b.project_id === lagerId)
     return { liste: alle.slice(0, MAX_PRODUKTE), mehr: alle.length > MAX_PRODUKTE }
-  }, [daten, index, aktiv, sucht, wort, gefiltert, gewaehlt])
+  }, [daten, index, aktiv, sucht, wort, gefiltert, gewaehlt, lagerId])
 
   /* Kisten ueber die Datenbanksuche. Eine alte Antwort, die nach einer
    * neueren kommt, wird verworfen. */
@@ -191,7 +198,7 @@ export function StartSuche({
   const [kistenFehler, setKistenFehler] = useState<string | null>(null)
   const [kistenNr, setKistenNr] = useState(0)
   useEffect(() => {
-    if (!sucht) {
+    if (!kistenWort) {
       setKisten([])
       setKistenFehler(null)
       setKistenLaedt(false)
@@ -200,7 +207,7 @@ export function StartSuche({
     let alive = true
     setKistenLaedt(true)
     setKistenFehler(null)
-    inhaltSuchen(wort, 30)
+    inhaltSuchen(kistenWort, 30)
       .then((alle) => {
         // Moebel gibt es in Magazino nicht mehr; alte Eintraege bleiben stumm.
         if (alive) setKisten(alle.filter((z) => z.item_kind !== 'furniture'))
@@ -216,12 +223,14 @@ export function StartSuche({
     return () => {
       alive = false
     }
-  }, [sucht, wort, kistenNr])
+  }, [kistenWort, kistenNr])
 
   const kistenSichtbar = useMemo(
     () =>
-      kisten.filter((z) => !gefiltert || (z.room_name !== null && gewaehlt.includes(normalisieren(z.room_name)))),
-    [kisten, gefiltert, gewaehlt],
+      kisten
+        .filter((z) => !gefiltert || (z.room_name !== null && gewaehlt.includes(normalisieren(z.room_name))))
+        .filter((z) => !lagerId || z.project_id === lagerId),
+    [kisten, gefiltert, gewaehlt, lagerId],
   )
 
   function umschalten(key: string) {
@@ -235,6 +244,7 @@ export function StartSuche({
   }
 
   const mehrereLager = (projekte?.length ?? 0) > 1
+  const ausleihZiel = lagerId ?? (projekte?.length === 1 ? projekte[0].id : null)
   const bereiche = daten?.bereiche ?? []
   const nichts =
     aktiv &&
@@ -279,12 +289,25 @@ export function StartSuche({
         ) : null}
       </form>
 
-      {bereiche.length > 0 ? (
+      {bereiche.length > 0 || mehrereLager ? (
         <div
           role="group"
           aria-label={t('lager.start_bereiche')}
-          className="-mx-3 mb-4 flex flex-nowrap gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:-mx-5 sm:px-5 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
+          className="-mx-3 mb-4 flex flex-nowrap items-center gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:-mx-5 sm:px-5 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden"
         >
+          {mehrereLager && projekte ? (
+            <>
+              <Chip active={!lagerId} onClick={() => setLagerId(null)}>
+                {t('aufgaben.alle_lager')}
+              </Chip>
+              {projekte.map((p) => (
+                <Chip key={p.id} active={lagerId === p.id} onClick={() => setLagerId(lagerId === p.id ? null : p.id)}>
+                  {p.name}
+                </Chip>
+              ))}
+              <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-line" />
+            </>
+          ) : null}
           <Chip active={!gefiltert} onClick={() => setGewaehlt([])}>
             {t('aktion.alle')}
           </Chip>
@@ -303,6 +326,14 @@ export function StartSuche({
       ) : (
         <div className="space-y-5" aria-live="polite">
           {fehler ? <ErrorBox error={fehler} onRetry={neu} /> : null}
+          {absicht.ausgeliehen && ausleihZiel ? (
+            <Button variant="outline" full onClick={() => nav(`/app/p/${ausleihZiel}/ausleihen`)}>
+              <ArrowUpRight size={18} /> {t('aufgaben.zu_ausleihen')}
+            </Button>
+          ) : null}
+          {absicht.zustand ? (
+            <p className="t-sub px-1">{t(absicht.zustand === 'knapp' ? 'aufgaben.zeige_knapp' : 'aufgaben.zeige_leer')}</p>
+          ) : null}
           {!daten && !fehler ? <Loading label={t('zustand.laedt')} /> : null}
 
           {produkte.liste.length > 0 ? (
@@ -313,7 +344,7 @@ export function StartSuche({
             </section>
           ) : null}
 
-          {sucht && (kistenSichtbar.length > 0 || kistenFehler) ? (
+          {kistenWort && (kistenSichtbar.length > 0 || kistenFehler) ? (
             <section>
               <SectionTitle action={kistenLaedt ? <Spinner /> : null}>{t('lager.suche_kisten')}</SectionTitle>
               {kistenFehler ? <ErrorBox error={kistenFehler} onRetry={() => setKistenNr((n) => n + 1)} /> : null}
@@ -331,7 +362,7 @@ export function StartSuche({
                 <Button
                   variant="ghost"
                   className="mt-2"
-                  onClick={() => nav(`/app/suche?q=${encodeURIComponent(wort)}`)}
+                  onClick={() => nav(`/app/suche?q=${encodeURIComponent(kistenWort)}`)}
                 >
                   {t('lager.suche_kisten')} ({kistenSichtbar.length})
                 </Button>

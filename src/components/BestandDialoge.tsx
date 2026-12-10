@@ -10,12 +10,14 @@ import {
   bestandBuchen,
   bestandEntfernen,
   bestandLoeschen,
+  bestandSammelAendern,
   kategorieSpeichern,
   lagerBetreten,
 } from '../lib/api'
 import { displayNameOf } from '../lib/auth'
 import { useT } from '../lib/i18n'
 import { mengeText, zahl, zustandVon } from '../lib/lager'
+import { centAusText, euroText, preisFeld } from '../lib/preis'
 import { cx, fmtDateTime, useLocalState } from '../lib/util'
 import type { Bestand, BestandArt, BuchungsArt, LagerKategorie } from '../lib/types'
 
@@ -215,6 +217,8 @@ export function MitnehmenDialog({
   const [heuteMoeglich] = useState(() => umAchtzehn(0).getTime() > Date.now() + 30 * 60_000)
   const [wie, setWie] = useState<Wie>(b.art === 'ausleihe' ? 'zurueck' : 'weg')
   const [menge, setMenge] = useState('1')
+  /** Mit Preis: verkauft (Geld kommt) oder gespendet (kein Geld, E113). */
+  const [spende, setSpende] = useState(false)
   const [schnell, setSchnell] = useState<Schnell>(heuteMoeglich ? 'heute' : 'morgen')
   const [bis, setBis] = useState(() => lokal(umAchtzehn(heuteMoeglich ? 0 : 1)))
   const [busy, setBusy] = useState(false)
@@ -240,7 +244,7 @@ export function MitnehmenDialog({
     }
     setBusy(true)
     try {
-      await bestandBuchen(b.id, wie === 'zurueck' ? 'ausleihe' : 'entnahme', m, { faellig })
+      await bestandBuchen(b.id, wie === 'zurueck' ? 'ausleihe' : 'entnahme', m, { faellig, spende: wie === 'weg' && spende })
       toast(
         wie === 'zurueck' && faellig
           ? t('lager.toast_mit_zurueck', { name: b.name, bis: fmtDateTime(faellig.toISOString()) })
@@ -291,6 +295,28 @@ export function MitnehmenDialog({
           <MengenRegler wert={menge} onChange={setMenge} max={b.menge} label={`${t('lager.menge')} (${b.einheit})`} />
           <p className="t-sub text-center">{t('lager.da', { menge: mengeText(b.menge), einheit: b.einheit })}</p>
         </div>
+
+        {wie === 'weg' && b.preis_cent != null ? (
+          <div className="space-y-2">
+            <Segmented<'verkauf' | 'spende'>
+              label={t('geld.wie')}
+              value={spende ? 'spende' : 'verkauf'}
+              onChange={(v) => setSpende(v === 'spende')}
+              options={[
+                { value: 'verkauf', label: t('geld.verkauft') },
+                { value: 'spende', label: t('geld.spende') },
+              ]}
+            />
+            <p className="t-sub px-1">
+              {spende
+                ? t('geld.spende_hinweis')
+                : t('geld.macht', {
+                    summe: euroText(Math.round((zahl(menge) > 0 ? zahl(menge) : 0) * b.preis_cent)),
+                    preis: euroText(b.preis_cent),
+                  })}
+            </p>
+          </div>
+        ) : null}
 
         {wie === 'zurueck' ? (
           <div className="space-y-3">
@@ -490,6 +516,21 @@ export function EntfernenDialog({
 
 /* -------------------------------------------- Felder zu einem Ding */
 
+/** Verkaufspreis in Euro; leer heisst: wird nicht verkauft (E113). */
+function PreisFeld({ wert, onChange }: { wert: string; onChange: (s: string) => void }) {
+  const t = useT()
+  return (
+    <Field label={t('geld.preis')} hint={t('geld.preis_hinweis')}>
+      <div className="relative">
+        <Input inputMode="decimal" dir="ltr" value={wert} onChange={(e) => onChange(e.target.value)} placeholder="0,00" className="pe-9" />
+        <span aria-hidden="true" className="pointer-events-none absolute end-3.5 top-1/2 -translate-y-1/2 text-muted">
+          €
+        </span>
+      </div>
+    </Field>
+  )
+}
+
 function ArtWahl({ art, onChange }: { art: BestandArt; onChange: (a: BestandArt) => void }) {
   const t = useT()
   return (
@@ -567,6 +608,7 @@ export function NeuDialog({
   const [menge, setMenge] = useState('1')
   const [einheit, setEinheit] = useState(merker.einheit)
   const [mindest, setMindest] = useState('0')
+  const [preis, setPreis] = useState('')
   const [art, setArt] = useState<BestandArt>(merker.art)
   const [busy, setBusy] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
@@ -580,6 +622,8 @@ export function NeuDialog({
     const m = zahl(menge)
     const min = zahl(mindest)
     if (!(m >= 0) || !(min >= 0)) return setFehler(t('lager.menge_ungueltig_null'))
+    const cent = centAusText(preis)
+    if (Number.isNaN(cent)) return setFehler(t('geld.preis_ungueltig'))
     setBusy(true)
     try {
       await bestandAnlegen(project.id, {
@@ -589,6 +633,7 @@ export function NeuDialog({
         mindestmenge: min,
         art,
         kategorie_id: kat || null,
+        preis_cent: cent,
       })
       setMerker({ kat, einheit: einheit.trim() || 'Stk', art })
       toast(t('lager.toast_angelegt', { name: name.trim() }), 'ok')
@@ -597,6 +642,7 @@ export function NeuDialog({
         setName('')
         setMenge('1')
         setMindest('0')
+        setPreis('')
         setAngelegt((n) => n + 1)
         setRunde((n) => n + 1)
       } else {
@@ -643,6 +689,7 @@ export function NeuDialog({
             <Input inputMode="decimal" dir="ltr" value={mindest} onChange={(e) => setMindest(e.target.value)} />
           </Field>
         </div>
+        <PreisFeld wert={preis} onChange={setPreis} />
         <ArtWahl art={art} onChange={setArt} />
         <FehlerAnzeige fehler={fehler} />
         <Button type="submit" size="lg" full loading={busy}>
@@ -672,6 +719,7 @@ export function AendernDialog({
   const [kat, setKat] = useState(b.kategorie_id ?? '')
   const [einheit, setEinheit] = useState(b.einheit)
   const [mindest, setMindest] = useState(mengeText(b.mindestmenge))
+  const [preis, setPreis] = useState(preisFeld(b.preis_cent))
   const [art, setArt] = useState<BestandArt>(b.art)
   const [busy, setBusy] = useState(false)
   const [fehler, setFehler] = useState<string | null>(null)
@@ -683,6 +731,8 @@ export function AendernDialog({
     if (!name.trim()) return setFehler(t('lager.name_fehlt'))
     const min = zahl(mindest)
     if (!(min >= 0)) return setFehler(t('lager.menge_ungueltig_null'))
+    const cent = centAusText(preis)
+    if (Number.isNaN(cent)) return setFehler(t('geld.preis_ungueltig'))
     setBusy(true)
     try {
       await bestandAendern(b.id, {
@@ -691,6 +741,7 @@ export function AendernDialog({
         einheit: einheit.trim() || 'Stk',
         mindestmenge: min,
         art,
+        preis_cent: cent,
       })
       toast(t('lager.toast_geaendert', { name: name.trim() }), 'ok')
       onFertig()
@@ -730,6 +781,7 @@ export function AendernDialog({
             <Input inputMode="decimal" dir="ltr" value={mindest} onChange={(e) => setMindest(e.target.value)} />
           </Field>
         </div>
+        <PreisFeld wert={preis} onChange={setPreis} />
         <ArtWahl art={art} onChange={setArt} />
         <FehlerAnzeige fehler={fehler} />
         <Button type="button" variant="danger" full onClick={() => setLoeschen(true)}>
@@ -752,6 +804,120 @@ export function AendernDialog({
           }
         }}
       />
+    </Modal>
+  )
+}
+
+/* ------------------------------------------- Viele auf einmal (E113) */
+
+const GLEICH = '__gleich__'
+
+/** Am Computer: Bereich, Ort, Mindestmenge und Preis fuer alle gewaehlten
+ *  Dinge setzen. Leere Felder bleiben, wie sie sind. */
+export function SammelDialog({
+  ids,
+  kategorien,
+  onClose,
+  onFertig,
+}: {
+  ids: string[]
+  kategorien: LagerKategorie[]
+  onClose: () => void
+  onFertig: () => void
+}) {
+  const t = useT()
+  const toast = useToast()
+  const [kat, setKat] = useState(GLEICH)
+  const [ort, setOrt] = useState('')
+  const [mindest, setMindest] = useState('')
+  const [preis, setPreis] = useState('')
+  const [preisWeg, setPreisWeg] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [fehler, setFehler] = useState<string | null>(null)
+
+  async function senden(e: FormEvent) {
+    e.preventDefault()
+    setFehler(null)
+    const patch: Parameters<typeof bestandSammelAendern>[1] = {}
+    if (kat !== GLEICH) patch.kategorie_id = kat || null
+    if (ort.trim()) patch.ort = ort.trim()
+    if (mindest.trim()) {
+      const min = zahl(mindest)
+      if (!(min >= 0)) return setFehler(t('lager.menge_ungueltig_null'))
+      patch.mindestmenge = min
+    }
+    if (preisWeg) patch.preis_cent = null
+    else if (preis.trim()) {
+      const cent = centAusText(preis)
+      if (cent == null || Number.isNaN(cent)) return setFehler(t('geld.preis_ungueltig'))
+      patch.preis_cent = cent
+    }
+    if (Object.keys(patch).length === 0) return setFehler(t('lager.sammel_nichts'))
+    setBusy(true)
+    try {
+      await bestandSammelAendern(ids, patch)
+      toast(t('lager.sammel_fertig', { n: ids.length }), 'ok')
+      onFertig()
+    } catch (err) {
+      setFehler(fehlerText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t('lager.sammel_titel', { n: ids.length })}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t('aktion.abbrechen')}
+          </Button>
+          <Button form="bestand-sammel" type="submit" loading={busy}>
+            {t('aktion.speichern')}
+          </Button>
+        </>
+      }
+    >
+      <form id="bestand-sammel" onSubmit={senden} className="space-y-4">
+        <p className="t-sub">{t('lager.sammel_hinweis')}</p>
+        <Field label={t('lager.bereich')}>
+          <Select value={kat} onChange={(e) => setKat(e.target.value)}>
+            <option value={GLEICH}>{t('lager.sammel_gleich')}</option>
+            <option value="">{t('lager.bestand_ohne_bereich')}</option>
+            {kategorien.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('lager.ort_kurz')}>
+          <Input value={ort} onChange={(e) => setOrt(e.target.value)} placeholder={t('lager.sammel_gleich')} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t('lager.mindestmenge_kurz')}>
+            <Input inputMode="decimal" dir="ltr" value={mindest} onChange={(e) => setMindest(e.target.value)} placeholder={t('lager.sammel_gleich')} />
+          </Field>
+          <Field label={t('geld.preis')}>
+            <Input
+              inputMode="decimal"
+              dir="ltr"
+              value={preis}
+              disabled={preisWeg}
+              onChange={(e) => setPreis(e.target.value)}
+              placeholder={t('lager.sammel_gleich')}
+            />
+          </Field>
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3">
+          <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={preisWeg} onChange={(e) => setPreisWeg(e.target.checked)} />
+          <span>{t('geld.preis_entfernen')}</span>
+        </label>
+        <FehlerAnzeige fehler={fehler} />
+      </form>
     </Modal>
   )
 }

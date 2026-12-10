@@ -54,7 +54,7 @@ interface AuthValue {
   neuesPasswortSetzen: (password: string) => Promise<PasswortGesetzt>
   wiederherstellungAbbrechen: () => Promise<void>
   passwortAendern: (neu: string) => Promise<PasswortGesetzt>
-  updateProfile: (patch: Partial<Pick<Profile, 'display_name'>>) => Promise<void>
+  updateProfile: (patch: Partial<Pick<Profile, 'display_name' | 'avatar_path'>>) => Promise<void>
   refreshProfile: () => Promise<void>
 }
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { Boxes, History, ScanLine, Search, Warehouse } from 'lucide-react'
+import { History, House, Package, ScanLine, Search } from 'lucide-react'
 import { BottomNav, NavTab } from '../components/AppShell'
 import { Seitenleiste, SuchKopf } from '../components/Seitenleiste'
 import { useT } from '../lib/i18n'
@@ -9,8 +9,8 @@ import { useAuth } from '../lib/auth'
 import { getLastProject, setLastProject } from '../lib/lastProject'
 
 /* Rahmen um alles, was hinter der Anmeldung liegt (E104).
- * Die untere Leiste ist immer da, mit genau fuenf Knoepfen: Start, Kisten,
- * Scannen, Suchen, Verlauf. Das Profil steht oben rechts in jeder
+ * Die untere Leiste ist immer da, mit genau fuenf Knoepfen: Start, Bestand
+ * (die Uebersicht mit Filtern, E113), Scannen, Suchen, Verlauf. Das Profil steht oben rechts in jeder
  * Kopfzeile, alles Weitere eines Lagers im Drei-Striche-Menue
  * (ProjektMenue). Sie kennt das zuletzt geoeffnete Lager und springt
  * direkt dorthin. Einen Chat gibt es nicht mehr, also auch keinen
@@ -77,8 +77,8 @@ export default function AppLayout() {
 
   const path = loc.pathname
   const inProject = path.startsWith('/app/p/')
-  /* Ohne bekanntes Lager fuehren Kisten und Verlauf zur Startseite. */
-  const itemsTo = lastProject ? `/app/p/${lastProject}/kisten` : '/app'
+  /* Ohne bekanntes Lager fuehren Bestand und Verlauf zur Startseite. */
+  const bestandTo = lastProject ? `/app/p/${lastProject}/bestand` : '/app'
   const verlaufTo = lastProject ? `/app/p/${lastProject}/verlauf` : '/app'
 
   /* Lager aus der Adresse, sonst das zuletzt geoeffnete. */
@@ -102,21 +102,21 @@ export default function AppLayout() {
         <BottomNav>
           <NavTab
             to="/app"
-            icon={<Warehouse size={21} />}
+            icon={<House size={24} />}
             label={t('struktur.start')}
             tour="nav-umzuege"
             active={path === '/app' || path.startsWith('/app/bl/')}
           />
           <NavTab
-            to={itemsTo}
-            icon={<Boxes size={21} />}
-            label={t('nav.kisten')}
+            to={bestandTo}
+            icon={<Package size={24} />}
+            label={t('lager.nav_bestand')}
             tour="nav-kisten"
-            active={inProject && path.includes('/kisten')}
+            active={inProject && path.endsWith('/bestand')}
           />
           <NavTab
             to="/app/scan"
-            icon={<ScanLine size={26} />}
+            icon={<ScanLine size={24} />}
             label={t('nav.scannen')}
             tour="nav-scannen"
             active={path === '/app/scan' || path.endsWith('/scan')}
@@ -124,14 +124,14 @@ export default function AppLayout() {
           />
           <NavTab
             to="/app/suche"
-            icon={<Search size={21} />}
+            icon={<Search size={24} />}
             label={t('nav.suchen')}
             tour="nav-suchen"
             active={path === '/app/suche'}
           />
           <NavTab
             to={verlaufTo}
-            icon={<History size={21} />}
+            icon={<History size={24} />}
             label={t('struktur.verlauf')}
             tour="nav-verlauf"
             active={inProject && path.endsWith('/verlauf')}
