@@ -28,7 +28,7 @@
  * klar vom Inhalt getrennt: eine kraeftige Linie statt einer blassen und ein
  * weicher Schatten nach innen. Unschaerfe kostete zudem Akku. */
 .kopf-leiste {
-  border-bottom-color: color-mix(in srgb, var(--ink) 16%, var(--surface));
+  border-bottom-color: color-mix(in srgb, var(--ink) 16%, var(--paper));
   box-shadow: 0 8px 18px -14px var(--schatten, rgba(0, 0, 0, 0.3));
 }
 .tab-leiste {

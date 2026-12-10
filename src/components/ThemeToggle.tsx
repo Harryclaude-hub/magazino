@@ -46,8 +46,8 @@ export function applyTheme(mode: Mode) {
   if (bekannt === 'system' || bekannt === 'light' || bekannt === 'dark') delete html.dataset.theme
   else html.dataset.theme = bekannt
   const meta = document.querySelector('meta[name="theme-color"]')
-  // Die Farbe der Browserleiste folgt der Kopfzeile (Flaeche des Designs).
-  const grund = getComputedStyle(html).getPropertyValue('--surface').trim()
+  // Statusleiste, Kopfzeile und Seitengrund haben dieselbe Farbe (E113).
+  const grund = getComputedStyle(html).getPropertyValue('--paper').trim()
   if (meta) meta.setAttribute('content', grund || (dark ? '#0b0b0c' : '#ffffff'))
 }
 

@@ -114,7 +114,10 @@ export function AppHeader({
 
   /* Am Handy steht die Kopfzeile fest (fixed) wie die Tab-Leiste: iOS 26
    * faerbt die Statusleiste dann einfarbig in ihrer Farbe, statt Logo und
-   * Symbole verschwommen hochzuspiegeln (E113). Ein Platzhalter gleicher
+   * Symbole verschwommen hochzuspiegeln (E113). Sie hat die Farbe des
+   * Seitengrunds (body, theme-color): so gibt es oben keinen Farbwechsel, den
+   * iOS oder Android weich ueberblenden koennten; getrennt wird nach unten
+   * durch Linie und Schatten. Ein Platzhalter gleicher
    * Hoehe haelt den Inhalt darunter. Am Computer bleibt sie sticky, sonst
    * laege sie ueber der Seitenleiste. */
   useLayoutEffect(() => {
@@ -184,11 +187,11 @@ export function AppHeader({
         data-gescrollt={gescrollt ? 'ja' : 'nein'}
         data-titel={!gross || titelWeg ? 'ja' : 'nein'}
         className={cx(
-          'kopf-leiste group/k no-print safe-top z-30 border-b border-line bg-surface',
+          'kopf-leiste group/k no-print safe-top z-30 border-b border-line bg-paper',
           sticky && 'max-lg:fixed max-lg:inset-x-0 max-lg:top-0 lg:sticky lg:top-0',
         )}
       >
-        <div className={cx('mx-auto flex min-h-[3.25rem] items-center gap-1.5 px-3 py-1 sm:gap-2 sm:px-5', breite)}>
+        <div className={cx('mx-auto flex min-h-12 items-center gap-1.5 px-3 py-0.5 sm:gap-2 sm:px-5', breite)}>
           {back ? (
             <button
               data-tour="zurueck"
