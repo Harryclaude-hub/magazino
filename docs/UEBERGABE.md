@@ -16,8 +16,8 @@ Zuerst lesen: diese Datei, dann `CLAUDE.md` (Regeln). Frühere Übergaben aus de
 
 - Lagerprogramm läuft: Lager in Bundeslandprojekten, Bestand, Mitnehmen und Unterwegs, Tür-QR, Erinnerungen, Etiketten, Grundriss und 3D (nur Admin zeichnet).
 - Konten nur durch den Admin (Benutzername oder E-Mail, Startpasswort-Zwang), Pausieren, Geräteliste im Profil.
-- **E113 gebaut und lokal committet, aber NICHT live:** braucht zuerst Migration 0066 (Probelauf grün, `supabase/probelauf/0066_...`). Erst nach Karams "stell live": 0066 einspielen, pushen, `node scripts/veroeffentlichen.mjs`, Funktion `erinnern` deployen, live nachmessen. Danach hier und in CLAUDE.md "0001 bis 0066" eintragen. Bildschirmfotos der inneren Seiten fehlen noch (Anmeldung nötig).
-- Migrationen 0001 bis 0065 eingespielt (0064 Kalender-Abo am 02.12.2026, Probelauf mit Rollback vorher); 0065 (Kistli-Reste, 07.12.2026). Nächste Nummer: 0066.
+- E113 live (10.12.2026): Aufgaben-Startseite, Zugang je Lager mit zuständiger Person, Preis und Spende, Geld-Seite mit Kasse, schlauere Suche, Sammelbearbeitung, Profilbild, neues Design. Bildschirmfotos der inneren Seiten fehlen noch (Anmeldung nötig).
+- Migrationen 0001 bis 0066 eingespielt (0064 Kalender-Abo am 02.12.2026; 0065 Kistli-Reste, 07.12.2026; 0066 Zugang je Lager und Geld, 10.12.2026, jeweils Probelauf mit Rollback vorher). Nächste Nummer: 0067.
 - Sicherheitsprüfung durch unabhängigen Prüfer erledigt, Funde in 0062 behoben.
 - Für Reviewer vorbereitet: README, `ENTSCHEIDUNGEN.md`, `BEKANNTE-SCHULDEN.md`, `CONTRIBUTING.md`, `SECURITY.md`, Vorlagen.
 
