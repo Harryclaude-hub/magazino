@@ -1192,29 +1192,13 @@ export async function kategorieSpeichern(
   if (res.error) throw lagerFehler(res.error)
 }
 
-/** numeric kommt als Text: Mengen als Zahl. */
-function zahlenBestand(b: Bestand): Bestand {
-  return { ...b, menge: Number(b.menge), mindestmenge: Number(b.mindestmenge) }
-}
-
 export async function listBestand(projectId: string): Promise<Bestand[]> {
   // Seitenweise bis zum Ende: PostgREST schneidet sonst still bei 1000 Zeilen ab (Pruefbefund M8).
-  const SEITE = 1000
-  const alle: Bestand[] = []
-  for (let von = 0; ; von += SEITE) {
-    const { data, error } = await supabase
-      .from('bestand')
-      .select('*')
-      .eq('project_id', projectId)
-      .order('name')
-      .order('id')
-      .range(von, von + SEITE - 1)
-    if (error) throw lagerFehler(error)
-    const zeilen = (data ?? []) as Bestand[]
-    alle.push(...zeilen)
-    if (zeilen.length < SEITE) break
-  }
-  return alle.map(zahlenBestand)
+  const alle = await alleSeiten<Bestand>((a, b) =>
+    supabase.from('bestand').select('*').eq('project_id', projectId).order('name').order('id').range(a, b),
+  )
+  // numeric kommt als Text: Mengen als Zahl.
+  return alle.map((b) => ({ ...b, menge: Number(b.menge), mindestmenge: Number(b.mindestmenge) }))
 }
 
 export async function bestandAnlegen(

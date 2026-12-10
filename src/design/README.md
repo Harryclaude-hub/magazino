@@ -58,7 +58,7 @@ Apple-Systemfarben in Ordnung "gruppiert": `--paper` grauer Grund,
 `--line` als Haarlinie, `--accent` Blau fuer Flaechen und Symbole,
 `--accent-text` Blau fuer Schrift. Abgeleitet (rechnen aus diesen, darum
 folgen die weiteren Designs von selbst): `--feld` graue Feldflaeche,
-`--tint` getoente Akzentflaeche, `--glas-leiste`, `--seitenleiste`,
+`--tint` getoente Akzentflaeche, `--seitenleiste`,
 `--schalter-an`/`--schalter-aus`, `--schleier`. Das Blau des Schalters
 aendert man in `--schalter-an` (z. B. auf `#34C759` fuer das iOS-Gruen).
 Kurven: `--kurve`, `--feder-blatt`, `--feder-pop`, `--feder-schalter`.

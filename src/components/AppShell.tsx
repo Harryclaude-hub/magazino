@@ -109,7 +109,6 @@ export function AppHeader({
   const gross = sticky && typeof title === 'string'
   const kopf = useRef<HTMLElement>(null)
   const grosserTitel = useRef<HTMLDivElement>(null)
-  const [gescrollt, setGescrollt] = useState(false)
   const [titelWeg, setTitelWeg] = useState(false)
   const [kopfHoehe, setKopfHoehe] = useState(0)
 
@@ -136,7 +135,6 @@ export function AppHeader({
     let frame = 0
     const lesen = () => {
       frame = 0
-      setGescrollt(window.scrollY > 2)
       const el = grosserTitel.current
       const leiste = kopf.current?.offsetHeight ?? 0
       setTitelWeg(el ? el.getBoundingClientRect().bottom < leiste + 4 : false)
@@ -185,7 +183,6 @@ export function AppHeader({
     <>
       <header
         ref={kopf}
-        data-gescrollt={gescrollt ? 'ja' : 'nein'}
         data-titel={!gross || titelWeg ? 'ja' : 'nein'}
         className={cx(
           'kopf-leiste group/k no-print safe-top z-30 border-b border-line bg-paper',

@@ -7,7 +7,7 @@
  * import.meta.glob in src/main.tsx.
  *
  * Farben, Groessen und Kurven stehen als Variablen in src/index.css
- * (--glas-leiste, --schleier, --feder-blatt, --kurve ...). Hier steht nur,
+ * (--schleier, --feder-blatt, --kurve ...). Hier steht nur,
  * wie sie angewendet werden.
  *
  * Bewegung haengt an data-motion auf dem html-Element:
