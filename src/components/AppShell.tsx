@@ -1,4 +1,4 @@
-import { Children, Fragment, isValidElement, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bell, ChevronLeft, ScanLine } from 'lucide-react'
 import { cx } from '../lib/util'
@@ -110,6 +110,22 @@ export function AppHeader({
   const grosserTitel = useRef<HTMLDivElement>(null)
   const [gescrollt, setGescrollt] = useState(false)
   const [titelWeg, setTitelWeg] = useState(false)
+  const [kopfHoehe, setKopfHoehe] = useState(0)
+
+  /* Am Handy steht die Kopfzeile fest (fixed) wie die Tab-Leiste: iOS 26
+   * faerbt die Statusleiste dann einfarbig in ihrer Farbe, statt Logo und
+   * Symbole verschwommen hochzuspiegeln (E113). Ein Platzhalter gleicher
+   * Hoehe haelt den Inhalt darunter. Am Computer bleibt sie sticky, sonst
+   * laege sie ueber der Seitenleiste. */
+  useLayoutEffect(() => {
+    const el = kopf.current
+    if (!sticky || !el) return
+    const messen = () => setKopfHoehe(el.offsetHeight)
+    messen()
+    const beobachter = new ResizeObserver(messen)
+    beobachter.observe(el)
+    return () => beobachter.disconnect()
+  }, [sticky])
 
   useEffect(() => {
     if (!sticky) return
@@ -169,7 +185,7 @@ export function AppHeader({
         data-titel={!gross || titelWeg ? 'ja' : 'nein'}
         className={cx(
           'kopf-leiste group/k no-print safe-top z-30 border-b border-line bg-surface',
-          sticky && 'sticky top-0',
+          sticky && 'max-lg:fixed max-lg:inset-x-0 max-lg:top-0 lg:sticky lg:top-0',
         )}
       >
         <div className={cx('mx-auto flex min-h-[3.25rem] items-center gap-1.5 px-3 py-1 sm:gap-2 sm:px-5', breite)}>
@@ -223,6 +239,7 @@ export function AppHeader({
           <HeaderAktionen eintraege={eintraege} />
         </div>
       </header>
+      {sticky ? <div aria-hidden="true" className="no-print lg:hidden" style={{ height: kopfHoehe }} /> : null}
       {gross ? (
         <div className="no-print lg:hidden">
           <div ref={grosserTitel} className={cx('mx-auto px-4 pb-1 pt-3 sm:px-6', breite)}>
