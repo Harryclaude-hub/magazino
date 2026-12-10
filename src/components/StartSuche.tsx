@@ -289,7 +289,7 @@ export function StartSuche({
         ) : null}
       </form>
 
-      {bereiche.length > 0 || mehrereLager ? (
+      {(text.trim() || gefiltert || lagerId) && (bereiche.length > 0 || mehrereLager) ? (
         <div
           role="group"
           aria-label={t('lager.start_bereiche')}

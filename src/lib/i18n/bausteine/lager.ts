@@ -375,7 +375,7 @@ export const lager: Woerterbuch = {
   'lager.st_seit': { de: 'Du bist seit {zeit} im Lager' },
   'lager.st_draussen': { de: 'Du bist nicht im Lager' },
   'lager.st_ich_gehe': { de: 'Ich gehe' },
-  'lager.st_ich_bin_da': { de: 'Ich bin im Lager' },
+  'lager.st_ich_bin_da': { de: 'Ich bin da' },
   'lager.st_niemand': { de: 'Gerade niemand im Lager' },
   'lager.st_drin_n.eins': { de: '{n} Person im Lager' },
   'lager.st_drin_n.viele': { de: '{n} Personen im Lager' },

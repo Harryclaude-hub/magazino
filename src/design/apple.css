@@ -24,9 +24,17 @@
 }
 
 /* ------------------------------------------------------- Kopf und Leiste
- * Kein Milchglas mehr (E113): Kopfzeile und Tab-Leiste sind feste Flaechen
- * mit Haarlinie (Farben in AppShell.tsx), klar vom Inhalt getrennt.
- * Unschaerfe kostete zudem Akku. */
+ * Kein Milchglas mehr (E113): Kopfzeile und Tab-Leiste sind feste Flaechen,
+ * klar vom Inhalt getrennt: eine kraeftige Linie statt einer blassen und ein
+ * weicher Schatten nach innen. Unschaerfe kostete zudem Akku. */
+.kopf-leiste {
+  border-bottom-color: color-mix(in srgb, var(--ink) 16%, var(--surface));
+  box-shadow: 0 8px 18px -14px var(--schatten, rgba(0, 0, 0, 0.3));
+}
+.tab-leiste {
+  border-top-color: color-mix(in srgb, var(--ink) 14%, var(--surface));
+  box-shadow: 0 -8px 18px -16px var(--schatten, rgba(0, 0, 0, 0.3));
+}
 
 /* --------------------------------------------------------- Apple-Ecken
  * Continuous corners: Superellipse statt Kreisbogen, wie bei iOS. Kapseln
